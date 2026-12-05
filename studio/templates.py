@@ -11,7 +11,7 @@ import secrets
 import threading
 from pathlib import Path
 
-from . import config, ctx
+from . import config, ctx, framed_split
 
 # The fonts a caption can use: the name the renderer knows it by -> the file in studio/fonts
 FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins-Black.ttf", "Anton": "Anton-Regular.ttf",
@@ -20,7 +20,7 @@ FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins
          "Permanent Marker": "PermanentMarker-Regular.ttf", "Righteous": "Righteous-Regular.ttf"}
 # how the word being said stands out: grows in its colour, sits in a box of that colour, the said words fill with it, or nothing
 ANIMS = {"pop": "Pop", "box": "Box", "fill": "Fill", "none": "Plain", "neon": "Neon Glow"}
-LAYOUTS = ("blur", "zoom", "crop", "left", "right", "fit", "split", "gameplay", "podcast")
+LAYOUTS = ("blur", "zoom", "crop", "left", "right", "fit", "split", "gameplay", "podcast", "framed_split")
 MAX_OWN = 30
 
 _CAP = {"show": True, "anim": "pop", "font": "Poppins ExtraBold", "color": "FFFFFF", "hi": "FFF000", "key": "FFFFFF", "outline": 7,
@@ -30,9 +30,12 @@ _CAP = {"show": True, "anim": "pop", "font": "Poppins ExtraBold", "color": "FFFF
 _HOOK = {"show": True, "y": None, "font": "Poppins ExtraBold", "color": "0E1014", "bg": True, "bgc": "FFFFFF"}
 
 
-def _look(cap=None, layout="blur", hook=None, cam=None):
-    return {"cap": {**_CAP, **(cap or {})}, "hook": {**_HOOK, **(hook or {})}, "layout": layout, "cam": cam,
-            "cam_src": None, "game_src": None}
+def _look(cap=None, layout="blur", hook=None, cam=None, framed_split_cfg=None):
+    out = {"cap": {**_CAP, **(cap or {})}, "hook": {**_HOOK, **(hook or {})}, "layout": layout, "cam": cam,
+           "cam_src": None, "game_src": None}
+    if layout == "framed_split" or framed_split_cfg is not None:
+        out["framedSplitConfig"] = framed_split.clean_config(framed_split_cfg)
+    return out
 
 
 # the three caption styles from before templates, exactly as they were drawn (render.STYLES had them)
@@ -42,7 +45,8 @@ LEGACY = {"bounce": {},
 LEGACY_NAMES = {"bounce": "Bounce", "hype": "Hype", "clean": "Clean"}
 LAYOUT_NAMES = {"blur": "Full + blur", "zoom": "Zoomed in", "crop": "Fill the screen", "left": "Fill, keep the left side",
                 "right": "Fill, keep the right side", "fit": "Full frame on black", "split": "Split screen (two people)",
-                "gameplay": "Gameplay + facecam in the corner", "podcast": "Podcast split (follows the camera)"}
+                "gameplay": "Gameplay + facecam in the corner", "podcast": "Podcast split (follows the camera)",
+                "framed_split": "4:5 Split Bar"}
 
 BUILTIN = [
     {"id": "b-bounce", "name": "Bounce", "look": _look(LEGACY["bounce"])},
@@ -59,6 +63,7 @@ BUILTIN = [
     {"id": "b-full", "name": "Full screen", "look": _look(LEGACY["hype"], layout="crop")},
     {"id": "b-podcast", "name": "Podcast split", "look": _look(LEGACY["bounce"], layout="podcast")},
     {"id": "b-cam", "name": "Cam on top", "look": _look(LEGACY["bounce"], layout="crop", cam={"x": 0, "y": 0, "w": 100, "h": 40})},
+    {"id": "b-framed-split", "name": "4:5 Split Bar", "look": _look(LEGACY["bounce"], layout="framed_split")},
 ]
 DEFAULT_ID = "b-bounce"
 _BY_ID = {t["id"]: t for t in BUILTIN}
@@ -119,10 +124,13 @@ def clean_look(raw) -> dict:
     # the cam's look: rounded corners (radius as % of the box's shorter side: 50 is fully round), and a border
     cam_style = {"r": _num(cs.get("r"), 0, 50, 0), "bw": _num(cs.get("bw"), 0, 24, 0), "bc": _hex(cs.get("bc"), "FFFFFF")}
     layout = raw.get("layout") if raw.get("layout") in LAYOUTS else "blur"
-    cam = None if layout == "podcast" else _cam(raw.get("cam"))     # the podcast split places the people itself
-    return {"cap": cap, "hook": hook, "cam": cam, "cam_style": cam_style, "cam_src": facecam.clean(raw.get("cam_src")),
-            "game_src": facecam.clean(raw.get("game_src")),
-            "layout": layout}
+    cam = None if layout in ("podcast", "framed_split") else _cam(raw.get("cam"))     # podcast & framed_split place the cam themselves
+    out = {"cap": cap, "hook": hook, "cam": cam, "cam_style": cam_style, "cam_src": facecam.clean(raw.get("cam_src")),
+           "game_src": facecam.clean(raw.get("game_src")),
+           "layout": layout}
+    if layout == "framed_split" or isinstance(raw.get("framedSplitConfig"), dict):
+        out["framedSplitConfig"] = framed_split.clean_config(raw.get("framedSplitConfig"))
+    return out
 
 
 def _cam(v):

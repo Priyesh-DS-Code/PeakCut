@@ -2249,6 +2249,34 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tp9-cam.styled::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:var(--cb,none);z-index:1;pointer-events:none}
 /* the cam's picture fills its box a hair past the edge, so no gap shows between it and a rounded edge or border */
 .tp9-cam.real video,.tp9-cam.real img{inset:-2%;width:104%;height:104%}
+/* ---- 4:5 Split Bar (framed_split) preview & customization controls */
+.tp9-fs-bg{position:absolute;inset:0;overflow:hidden;z-index:0}
+.tp9-fs-bg.blur{background-size:cover;background-position:center;transform:scale(1.16)}
+.tp9-fs-panel{position:absolute;overflow:hidden;box-sizing:border-box;z-index:1;background:#120D0A}
+.tp9-fs-panel img,.tp9-fs-panel video.tpv{position:absolute;max-width:none;object-fit:fill;display:block}
+.tp9-fs-panel::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:var(--fs-bd,none);pointer-events:none;z-index:2}
+.tp9-fs-tag{position:absolute;left:2.4cqw;top:2.4cqw;background:rgba(30,22,18,.78);color:#fff;padding:.8cqw 1.8cqw;border-radius:1.2cqw;font:700 2.6cqw/1.1 system-ui,sans-serif;pointer-events:none;z-index:3}
+.tp9.mini .tp9-fs-tag{display:none}
+.tp9-fs-sep{position:absolute;z-index:2;pointer-events:none}
+.tp9-fs-handle{position:absolute;left:0;right:0;height:18px;transform:translateY(-50%);cursor:ns-resize;touch-action:none;z-index:3;display:flex;align-items:center;justify-content:center}
+.tp9-fs-handle::before{content:"";width:34%;height:4px;border-radius:999px;background:var(--brand);opacity:0;transition:opacity .15s ease}
+.tp9-fs-handle:hover::before,.tp9.dragging .tp9-fs-handle::before{opacity:.95}
+.tp9-fs-panel[data-pick=video]::after{left:auto;top:auto;position:absolute;inset:0;background:none;padding:0;border-radius:inherit;opacity:1;content:""}
+.fs-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.fs-head h4{margin:0}
+.fs-chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}
+.fs-chip{height:30px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.fs-chip:hover{border-color:var(--brand)}
+.fs-chip.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-ink)}
+.fs-hex{width:76px;height:26px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:#fff;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text);text-transform:uppercase}
+.fs-hex:focus{border-color:var(--brand);outline:none}
+.fs-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:#fff}
+.fs-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.fs-card-h b{font-size:12.5px;color:var(--brand-ink)}
+.fs-rng-wide b{width:92px!important;white-space:nowrap}
+.fs-disabled{opacity:.48;pointer-events:none}
+.fs-order{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--muted);margin:6px 0 10px}
+.fs-order span{font-size:12.5px;font-weight:600;color:var(--brand-ink)}
 </style>
 <script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
 <body>
@@ -3614,7 +3642,7 @@ function drawAdd(variant) {
     </div></div>`}</form>`;
   drawAtt(); hqNote();
 }
-const LAYOUT_SHORT = {blur:"Blurred fill", zoom:"Zoomed in", crop:"Fill screen", left:"Keep left", right:"Keep right", fit:"Black bars", split:"Split screen", gameplay:"Gameplay + facecam", podcast:"Podcast split"};
+const LAYOUT_SHORT = {blur:"Blurred fill", zoom:"Zoomed in", crop:"Fill screen", left:"Keep left", right:"Keep right", fit:"Black bars", split:"Split screen", gameplay:"Gameplay + facecam", podcast:"Podcast split", framed_split:"4:5 Split Bar"};
 /* The language spoken in the video picks which speech model writes the transcript. Languages other than English
    need their model downloaded once (Settings → Speech models). */
 const LANG_NATIVE = {ar:"العربية"};
@@ -4397,6 +4425,7 @@ function campGeo(layout) {
   if (layout === "zoom") return {top: 460, h: 1000, hook: 270, cap: 1640};
   if (layout === "crop") return {top: 0, h: 1920, hook: 300, cap: 1380};
   if (layout === "podcast") return {top: 0, h: 1920, hook: 200, cap: 960};   // two speakers: captions on the line between
+  if (layout === "framed_split") return {top: 285, h: 1350, hook: 154, cap: 960};
   return {top: 656, h: 608, hook: 466, cap: 1444};
 }
 function campPreview(c, e) {
@@ -5256,9 +5285,216 @@ function tplFonts() {            // the caption fonts, so previews use the same 
   document.head.append(st);
 }
 const TPL_WORDS = ["no", "way", "he", "actually", "did", "that", "bro", "this", "is", "insane"];
+// ---- 4:5 Split Bar (framed_split) shared geometry helper (1:1 mirror of studio/framed_split.py)
+const FS_REF_W = 1080, FS_REF_H = 1920, FS_DEFAULT_BAR_PCT = 285 / FS_REF_H * 100;
+const FS_ASPECT_PRESETS = {
+  "4:5": [FS_DEFAULT_BAR_PCT, FS_DEFAULT_BAR_PCT],
+  "1:1": [420 / FS_REF_H * 100, 420 / FS_REF_H * 100],
+  "3:4": [240 / FS_REF_H * 100, 240 / FS_REF_H * 100],
+  "9:16": [0, 0],
+};
+const FS_BAR_SWATCHES = ["000000", "0F0F0F", "FFFFFF", "1E1612", "111827", "FF8B33"];
+const FS_SEP_SWATCHES = ["FFFFFF", "000000", "FACC15", "EF4444", "38BDF8", "FF8B33", "7CFF2B", "A78BFA"];
+function defaultFramedSplitConfig() {
+  return {
+    aspectPreset: "4:5",
+    topBarPct: FS_DEFAULT_BAR_PCT,
+    bottomBarPct: FS_DEFAULT_BAR_PCT,
+    linkBars: true,
+    verticalOffsetPct: 0,
+    barBgColor: "000000",
+    barBgType: "solid",
+    barBlurStrength: 18,
+    exportCanvasMode: "9:16",
+    separator: {show: true, thickness: 8, widthPct: 100, color: "FFFFFF", opacity: 100, radius: 0, style: "flat", glowIntensity: 50, gap: 0},
+    splitRatio: 50,
+    order: "cam_top",
+    linkWidths: true,
+    camWidthPct: 100,
+    camAlign: "center",
+    gameWidthPct: 100,
+    gameAlign: "center",
+    linkPanelStyle: true,
+    camRadius: 0,
+    camBorderWidth: 0,
+    camBorderColor: "FFFFFF",
+    gameRadius: 0,
+    gameBorderWidth: 0,
+    gameBorderColor: "FFFFFF",
+    camFraming: {zoom: 100, panX: 0, panY: 0},
+    gameFraming: {zoom: 100, panX: 0, panY: 0},
+  };
+}
+function fsCleanHex(v, d) {
+  const s = String(v || "").trim().replace(/^#/, "").toUpperCase();
+  return /^[0-9A-F]{6}$/.test(s) ? s : d;
+}
+function fsClampInt(v, lo, hi, d) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : d;
+}
+function fsClampFlt(v, lo, hi, d, dec = 5) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return d;
+  const p = 10 ** dec;
+  return Math.round(Math.max(lo, Math.min(hi, n)) * p) / p;
+}
+function fsEven(v) { return Math.max(2, Math.round(v / 2) * 2); }
+function detectFramedSplitAspect(topPct, bottomPct, verticalOffset = 0) {
+  if (Math.abs(verticalOffset) > 0.05) return "custom";
+  for (const [k, [t, b]] of Object.entries(FS_ASPECT_PRESETS)) {
+    if (Math.abs(topPct - t) <= 0.12 && Math.abs(bottomPct - b) <= 0.12) return k;
+  }
+  return "custom";
+}
+function cleanFramedSplitConfig(raw) {
+  const base = defaultFramedSplitConfig();
+  if (!raw || typeof raw !== "object") return base;
+  const topBarPct = fsClampFlt(raw.topBarPct, 0, 35, base.topBarPct);
+  const linkBars = raw.linkBars !== undefined ? !!raw.linkBars : base.linkBars;
+  const bottomBarPct = linkBars ? topBarPct : fsClampFlt(raw.bottomBarPct, 0, 35, base.bottomBarPct);
+  const verticalOffsetPct = fsClampFlt(raw.verticalOffsetPct, -100, 100, base.verticalOffsetPct, 2);
+  const aspectPreset = detectFramedSplitAspect(topBarPct, bottomBarPct, verticalOffsetPct);
+  const sr = raw.separator && typeof raw.separator === "object" ? raw.separator : {}, sb = base.separator;
+  const separator = {
+    show: sr.show !== undefined ? !!sr.show : sb.show,
+    thickness: fsClampInt(sr.thickness, 0, 40, sb.thickness),
+    widthPct: fsClampInt(sr.widthPct, 10, 100, sb.widthPct),
+    color: fsCleanHex(sr.color, sb.color),
+    opacity: fsClampInt(sr.opacity, 0, 100, sb.opacity),
+    radius: fsClampInt(sr.radius, 0, 20, sb.radius),
+    style: ["flat", "glow", "shadow"].includes(sr.style) ? sr.style : sb.style,
+    glowIntensity: fsClampInt(sr.glowIntensity, 0, 100, sb.glowIntensity),
+    gap: fsClampInt(sr.gap, 0, 24, sb.gap),
+  };
+  const linkWidths = raw.linkWidths !== undefined ? !!raw.linkWidths : base.linkWidths;
+  const camWidthPct = fsClampInt(raw.camWidthPct, 40, 100, base.camWidthPct);
+  const camAlign = ["left", "center", "right"].includes(raw.camAlign) ? raw.camAlign : base.camAlign;
+  const gameWidthPct = linkWidths ? camWidthPct : fsClampInt(raw.gameWidthPct, 40, 100, base.gameWidthPct);
+  const gameAlign = linkWidths ? camAlign : (["left", "center", "right"].includes(raw.gameAlign) ? raw.gameAlign : base.gameAlign);
+  const linkPanelStyle = raw.linkPanelStyle !== undefined ? !!raw.linkPanelStyle : base.linkPanelStyle;
+  const camRadius = fsClampInt(raw.camRadius, 0, 48, base.camRadius);
+  const camBorderWidth = fsClampInt(raw.camBorderWidth, 0, 16, base.camBorderWidth);
+  const camBorderColor = fsCleanHex(raw.camBorderColor, base.camBorderColor);
+  const gameRadius = linkPanelStyle ? camRadius : fsClampInt(raw.gameRadius, 0, 48, base.gameRadius);
+  const gameBorderWidth = linkPanelStyle ? camBorderWidth : fsClampInt(raw.gameBorderWidth, 0, 16, base.gameBorderWidth);
+  const gameBorderColor = linkPanelStyle ? camBorderColor : fsCleanHex(raw.gameBorderColor, base.gameBorderColor);
+  const cleanFr = f => ({
+    zoom: fsClampInt(f?.zoom, 100, 250, 100),
+    panX: fsClampInt(f?.panX, -50, 50, 0),
+    panY: fsClampInt(f?.panY, -50, 50, 0),
+  });
+  return {
+    aspectPreset, topBarPct, bottomBarPct, linkBars, verticalOffsetPct,
+    barBgColor: fsCleanHex(raw.barBgColor, base.barBgColor),
+    barBgType: ["solid", "blur"].includes(raw.barBgType) ? raw.barBgType : base.barBgType,
+    barBlurStrength: fsClampInt(raw.barBlurStrength, 2, 40, base.barBlurStrength),
+    exportCanvasMode: ["9:16", "active"].includes(raw.exportCanvasMode) ? raw.exportCanvasMode : base.exportCanvasMode,
+    separator,
+    splitRatio: fsClampFlt(raw.splitRatio, 20, 80, base.splitRatio, 1),
+    order: ["cam_top", "game_top"].includes(raw.order) ? raw.order : base.order,
+    linkWidths, camWidthPct, camAlign, gameWidthPct, gameAlign,
+    linkPanelStyle, camRadius, camBorderWidth, camBorderColor, gameRadius, gameBorderWidth, gameBorderColor,
+    camFraming: cleanFr(raw.camFraming),
+    gameFraming: cleanFr(raw.gameFraming),
+  };
+}
+function fsAlignX(panelW, canvasW, align) {
+  if (align === "left") return 0;
+  if (align === "right") return Math.max(0, canvasW - panelW);
+  return Math.max(0, Math.round((canvasW - panelW) / 2));
+}
+function computeFramedSplitGeometry(config, canvasW = FS_REF_W, canvasH = FS_REF_H) {
+  const cfg = cleanFramedSplitConfig(config);
+  const cw = fsEven(canvasW), ch = fsEven(canvasH);
+  const sx = cw / FS_REF_W, sy = ch / FS_REF_H;
+  let baseTop = Math.round(ch * cfg.topBarPct / 100);
+  let baseBottom = Math.round(ch * cfg.bottomBarPct / 100);
+  if (baseTop + baseBottom > ch - 120) {
+    const excess = baseTop + baseBottom - (ch - 120);
+    baseTop = Math.max(0, baseTop - Math.floor(excess / 2));
+    baseBottom = Math.max(0, baseBottom - (excess - Math.floor(excess / 2)));
+  }
+  const activeH = ch - baseTop - baseBottom;
+  const vOff = cfg.verticalOffsetPct;
+  const shift = baseTop + baseBottom > 0 ? Math.round((vOff / 100) * (vOff < 0 ? baseTop : baseBottom)) : 0;
+  const activeTop = Math.max(0, Math.min(ch - activeH, baseTop + shift));
+  const topBarH = activeTop, bottomBarH = Math.max(0, ch - activeTop - activeH);
+  const activeOnly = cfg.exportCanvasMode === "active";
+  const outW = cw, outH = activeOnly ? fsEven(activeH) : ch;
+  const containerTop = activeOnly ? 0 : activeTop, containerH = activeOnly ? outH : activeH;
+  const outTopBar = activeOnly ? 0 : topBarH, outBottomBar = activeOnly ? 0 : bottomBarH;
+  const sepCfg = cfg.separator, sepEnabled = !!sepCfg.show;
+  let sepThick = sepEnabled ? Math.round(sepCfg.thickness * sy) : 0;
+  let sepGap = sepEnabled ? Math.round(sepCfg.gap * sy) : 0;
+  const maxSepTotal = Math.max(0, containerH - 40);
+  if (sepThick + 2 * sepGap > maxSepTotal) {
+    sepGap = Math.max(0, Math.min(sepGap, Math.floor((maxSepTotal - sepThick) / 2)));
+    sepThick = Math.max(0, Math.min(sepThick, maxSepTotal - 2 * sepGap));
+  }
+  const availH = containerH - sepThick - 2 * sepGap;
+  const topH = Math.max(20, Math.min(availH - 20, Math.round(availH * cfg.splitRatio / 100)));
+  const botH = Math.max(20, availH - topH);
+  const topY = containerTop, sepY = topY + topH + sepGap, botY = sepY + sepThick + sepGap;
+  const camW = Math.max(2, Math.round(outW * cfg.camWidthPct / 100));
+  const gameW = Math.max(2, Math.round(outW * cfg.gameWidthPct / 100));
+  const camX = fsAlignX(camW, outW, cfg.camAlign), gameX = fsAlignX(gameW, outW, cfg.gameAlign);
+  const camStyle = {radius: Math.round(cfg.camRadius * sx), borderWidth: Math.round(cfg.camBorderWidth * sx), borderColor: cfg.camBorderColor};
+  const gameStyle = {radius: Math.round(cfg.gameRadius * sx), borderWidth: Math.round(cfg.gameBorderWidth * sx), borderColor: cfg.gameBorderColor};
+  let cam, game, topPanel, bottomPanel;
+  if (cfg.order === "cam_top") {
+    cam = {x: camX, y: topY, w: camW, h: topH, role: "cam", slot: "top", ...camStyle, framing: {...cfg.camFraming}};
+    game = {x: gameX, y: botY, w: gameW, h: botH, role: "game", slot: "bottom", ...gameStyle, framing: {...cfg.gameFraming}};
+    topPanel = cam; bottomPanel = game;
+  } else {
+    game = {x: gameX, y: topY, w: gameW, h: topH, role: "game", slot: "top", ...gameStyle, framing: {...cfg.gameFraming}};
+    cam = {x: camX, y: botY, w: camW, h: botH, role: "cam", slot: "bottom", ...camStyle, framing: {...cfg.camFraming}};
+    topPanel = game; bottomPanel = cam;
+  }
+  for (const p of [cam, game]) p.radius = Math.max(0, Math.min(p.radius, Math.floor(Math.min(p.w, p.h) / 2)));
+  const sepVisible = sepEnabled && sepThick > 0 && sepCfg.opacity > 0;
+  const sepW = sepVisible ? Math.max(2, Math.round(outW * sepCfg.widthPct / 100)) : 0;
+  const sepX = sepVisible ? Math.round((outW - sepW) / 2) : 0;
+  const sepR = sepVisible ? Math.max(0, Math.min(Math.round(sepCfg.radius * sx), Math.floor(sepThick / 2), Math.floor(sepW / 2))) : 0;
+  const separator = {
+    show: sepVisible, x: sepX, y: sepY, w: sepW, h: sepVisible ? sepThick : 0, seamY: sepY + Math.floor(sepThick / 2),
+    color: sepCfg.color, opacity: Math.round(sepCfg.opacity / 100 * 10000) / 10000, radius: sepR,
+    style: sepCfg.style, glowIntensity: sepCfg.glowIntensity, gap: sepGap,
+  };
+  const hookY = outTopBar >= Math.round(140 * sy)
+    ? Math.max(Math.round(85 * sy), Math.min(Math.round(250 * sy), Math.round(outTopBar * 0.54)))
+    : Math.max(Math.round(100 * sy), Math.round(outH * 0.11));
+  const capY = sepY + Math.floor(sepThick / 2);
+  return {
+    config: cfg, refW: cw, refH: ch, outW, outH, topBarH: outTopBar, bottomBarH: outBottomBar,
+    totalBarSpace: baseTop + baseBottom, shiftPx: shift,
+    container: {x: 0, y: containerTop, w: outW, h: containerH},
+    cam, game, topPanel, bottomPanel, separator, hookY, capY,
+  };
+}
+// Exact CSS positioning for a 16:9 media element inside a framed_split panel (matches FFmpeg scale+crop pixel-for-pixel)
+function computeFramedSplitMediaCss(srcBox, dstW, dstH, framing, srcAspect = 16 / 9) {
+  const b = srcBox || {x: 0, y: 0, w: 1, h: 1};
+  const zoom = Math.max(100, Math.min(250, Number(framing?.zoom || 100))) / 100;
+  const panX = Math.max(-50, Math.min(50, Number(framing?.panX || 0)));
+  const panY = Math.max(-50, Math.min(50, Number(framing?.panY || 0)));
+  const srcRegionAspect = (b.w * srcAspect) / Math.max(0.001, b.h);
+  const dstAspect = dstW / Math.max(1, dstH);
+  const visFracW = (srcRegionAspect > dstAspect ? dstAspect / srcRegionAspect : 1) / zoom;
+  const visFracH = (srcRegionAspect > dstAspect ? 1 : srcRegionAspect / dstAspect) / zoom;
+  const offFracX = (1 - visFracW) * (0.5 + panX / 100);
+  const offFracY = (1 - visFracH) * (0.5 + panY / 100);
+  const vx = b.x + offFracX * b.w, vy = b.y + offFracY * b.h;
+  const vw = Math.max(0.001, visFracW * b.w), vh = Math.max(0.001, visFracH * b.h);
+  return `width:${(100 / vw).toFixed(3)}%;height:${(100 / vh).toFixed(3)}%;left:${(-vx / vw * 100).toFixed(3)}%;top:${(-vy / vh * 100).toFixed(3)}%`;
+}
 // campGeo for a style: with the streamer's cam stacked at the top or bottom, the game fills the rest of the frame,
 // the captions sit on the line between, and the heading goes in the game
 function tplGeo(look) {
+  if (look.layout === "framed_split") {
+    const fs = computeFramedSplitGeometry(look.framedSplitConfig);
+    return {top: fs.container.y, h: fs.container.h, hook: fs.hookY, cap: fs.capY, outW: fs.outW, outH: fs.outH, fs};
+  }
   const g = {...campGeo(look.layout)}, m = look.cam;
   if (!m || look.layout === "podcast") return g;
   const stack = m.w >= 99.6 && (m.y <= 0.3 || m.y + m.h >= 99.7);
@@ -5310,7 +5546,7 @@ function neonSplit(words, twoTone) {
 }
 function tplCap(look, o = {}) {
   if (look.cap.show === false) return "";
-  const c = look.cap, g = tplGeo(look), capY = c.y != null ? c.y * 19.2 : g.cap;
+  const c = look.cap, g = tplGeo(look), outH = g.outH || 1920, capY = c.y != null ? c.y * outH / 100 : g.cap;
   const z = look._zoom || 1, em = c.size * (S.tpl.em?.[c.font] || .72) * z, n = Math.max(1, Math.min(c.per, 5));
   const groups = Math.max(1, Math.floor(TPL_WORDS.length / n));
   let on = Math.min(1, n - 1), from = 0, gi = 0;
@@ -5325,7 +5561,7 @@ function tplCap(look, o = {}) {
       `<span class="tp9-line ${ln.neon ? "l-neon" : "l-white"}" data-ln="${li}">${ln.words.map((w, wi) => `<span data-i="${ln.offset + wi}">${esc(w)}</span>`).join(" ")}</span>`).join("");
     const cls = ["tp9-cap neon", o.edit ? "drag" : "", useCssHue ? "hue-css" : "", c.italic ? "neon-italic" : "", c.wipe ? "neon-wipe" : ""].filter(Boolean).join(" ");
     const vars = `--nz:${z.toFixed(3)};--ng:${ng};--nop2:${nop2};--nop3:${nop3};--nw:#${c.color || "FFFFFF"};--nc:${hexToRgbTuple(baseNeon)}`;
-    return `<div class="${cls}" data-drag="cap" data-name="Captions"${o.group != null ? ` data-g="${o.group}"` : ""} style="top:${(capY / 19.2).toFixed(2)}%;font-family:'pcf ${esc(c.font)}',sans-serif;font-size:${tplPx(em)};${vars}">${c.bg ? `<span class="cbg" style="background:#${c.bgc};padding:${tplPx(em * .16)} ${tplPx(em * .3)};border-radius:${tplPx(em * .24)}">${inner}</span>` : inner}</div>`;
+    return `<div class="${cls}" data-drag="cap" data-name="Captions"${o.group != null ? ` data-g="${o.group}"` : ""} style="top:${(capY / outH * 100).toFixed(2)}%;font-family:'pcf ${esc(c.font)}',sans-serif;font-size:${tplPx(em)};${vars}">${c.bg ? `<span class="cbg" style="background:#${c.bgc};padding:${tplPx(em * .16)} ${tplPx(em * .3)};border-radius:${tplPx(em * .24)}">${inner}</span>` : inner}</div>`;
   }
   const pad = c.anim === "box" ? `padding:0 ${tplPx(em * .16)};border-radius:${tplPx(em * .14)};` : "";
   const word = (w, i) => {
@@ -5338,7 +5574,7 @@ function tplCap(look, o = {}) {
     return `<span data-i="${i}"${key ? " data-key" : ""}${act && c.anim === "box" ? ' class="bx"' : ""} style="${st.join(";")}">${esc(w)}</span>`;
   };
   const inner = words.map(word).join(" ");
-  return `<div class="tp9-cap${o.edit ? " drag" : ""}" data-drag="cap" data-name="Captions"${o.group != null ? ` data-g="${o.group}"` : ""} style="top:${(capY / 19.2).toFixed(2)}%;font-family:'pcf ${esc(c.font)}',sans-serif;font-size:${tplPx(em)};-webkit-text-stroke:${tplPx(c.outline * 2 * z)} #000;${c.shadow ? `text-shadow:${tplPx(5 * z)} ${tplPx(5 * z)} 0 rgba(0,0,0,.45);` : ""}">${c.bg ? `<span class="cbg" style="background:#${c.bgc};padding:${tplPx(em * .16)} ${tplPx(em * .3)};border-radius:${tplPx(em * .24)}">${inner}</span>` : inner}</div>`;
+  return `<div class="tp9-cap${o.edit ? " drag" : ""}" data-drag="cap" data-name="Captions"${o.group != null ? ` data-g="${o.group}"` : ""} style="top:${(capY / outH * 100).toFixed(2)}%;font-family:'pcf ${esc(c.font)}',sans-serif;font-size:${tplPx(em)};-webkit-text-stroke:${tplPx(c.outline * 2 * z)} #000;${c.shadow ? `text-shadow:${tplPx(5 * z)} ${tplPx(5 * z)} 0 rgba(0,0,0,.45);` : ""}">${c.bg ? `<span class="cbg" style="background:#${c.bgc};padding:${tplPx(em * .16)} ${tplPx(em * .3)};border-radius:${tplPx(em * .24)}">${inner}</span>` : inner}</div>`;
 }
 // The words of a playing preview, every frame, the way the clip draws them (render.build_ass): the word being said
 // grows to its pop size in 90 ms and settles in the next 110 ms, then shrinks back once said; Fill colours each word
@@ -5388,9 +5624,56 @@ function tplAnim(cap, c, within, n = 3) {
 // A 9:16 picture of a style, drawn in the browser with the server's own geometry (campGeo). Sized in cqw, so the
 // same code draws the big previews and the tiny one on a chip. `o.play` (a key) keeps its captions moving;
 // `o.video` plays the account's sample video in it (every preview on one clock, so they all move together).
+function fsSepStyleCss(sep, outW, outH) {
+  if (!sep.show) return "display:none";
+  let shadow = "none";
+  if (sep.style === "glow" && sep.glowIntensity > 0) {
+    const gi = sep.glowIntensity / 100;
+    shadow = `0 0 ${tplPx(6 + 22 * gi)} rgba(${hexToRgbTuple(sep.color)},${(0.35 + 0.65 * gi).toFixed(2)})`;
+  } else if (sep.style === "shadow") {
+    shadow = `0 ${tplPx(3)} ${tplPx(8)} rgba(0,0,0,${(0.45 * sep.opacity).toFixed(2)})`;
+  }
+  return `left:${(sep.x / outW * 100).toFixed(3)}%;top:${(sep.y / outH * 100).toFixed(3)}%;width:${(sep.w / outW * 100).toFixed(3)}%;height:${(sep.h / outH * 100).toFixed(3)}%;background:#${sep.color};opacity:${sep.opacity};border-radius:${tplPx(sep.radius)};box-shadow:${shadow}`;
+}
+function fsPanelBoxCss(p, outW, outH) {
+  const bd = p.borderWidth ? `inset 0 0 0 ${tplPx(p.borderWidth)} #${p.borderColor}` : "none";
+  return `left:${(p.x / outW * 100).toFixed(3)}%;top:${(p.y / outH * 100).toFixed(3)}%;width:${(p.w / outW * 100).toFixed(3)}%;height:${(p.h / outH * 100).toFixed(3)}%;border-radius:${tplPx(p.radius)};--fs-bd:${bd}`;
+}
+function fsBgCss(cfg) {
+  if (cfg.barBgType === "blur") {
+    return `background-image:url('${tplSrc("blur.jpg")}');filter:blur(${(cfg.barBlurStrength * 0.12).toFixed(2)}cqw) brightness(.88) saturate(1.1)`;
+  }
+  return `background:#${cfg.barBgColor}`;
+}
 function tplPrev(look, o = {}) {
-  const g = tplGeo(look), pct = v => (v / 19.2).toFixed(2) + "%", h = look.hook;
-  const hookY = h.y != null ? h.y * 19.2 : g.hook;
+  const g = tplGeo(look), outH = g.outH || 1920, pct = v => (v / outH * 100).toFixed(2) + "%", h = look.hook;
+  const hookY = h.y != null ? h.y * outH / 100 : g.hook;
+  const hf = h.font || "Poppins ExtraBold", hst = `top:${pct(hookY)};font-family:'pcf ${esc(hf)}',sans-serif;font-size:${tplPx((h.size || 96) * (S.tpl.hk?.[hf] || 1) * (S.tpl.em?.[hf] || .57))};color:#${h.color || "0E1014"};`
+    + (h.bg === false ? "background:none;" : `background:#${h.bgc || "FFFFFF"};`)
+    + ((h.outline ?? (h.bg === false ? 6 : 0)) ? `-webkit-text-stroke:${tplPx((h.outline ?? 6) * 2)} #000;paint-order:stroke fill;` : "-webkit-text-stroke:0;");
+  const hook = h.show ? `<div class="tp9-hook${o.edit ? " drag" : ""}" data-drag="hook" data-name="Heading" style="${hst}">${o.mini ? "" : h.upper ? "HE ACTUALLY DID IT 😭" : "he actually did it 😭"}</div>` : "";
+  if (o.play) S.tplPlay[o.play] = look;
+  const n = Math.max(1, Math.min(look.cap.per, 5)), group = o.play ? Math.floor(performance.now() / 1000 / TPL_STEP / n) : null;
+
+  if (look.layout === "framed_split") {
+    const geo = g.fs, cfg = geo.config, outW = geo.outW;
+    const camSrc = look.cam_src || S.tpl.sample_cam || null;
+    const gameSrc = look.game_src || null;
+    const camMediaCss = computeFramedSplitMediaCss(camSrc, geo.cam.w, geo.cam.h, geo.cam.framing);
+    const gameMediaCss = computeFramedSplitMediaCss(gameSrc, geo.game.w, geo.game.h, geo.game.framing);
+    const camMedia = o.video === "full" ? tplVid(camMediaCss) : `<img src="${tplSrc("jpg")}" alt="" loading="lazy" decoding="async" style="${camMediaCss}">`;
+    const gameMedia = o.video ? tplVid(gameMediaCss) : `<img src="${tplSrc("jpg")}" alt="" loading="lazy" decoding="async" style="${gameMediaCss}">`;
+    const bg = `<div class="tp9-fs-bg${cfg.barBgType === "blur" ? " blur" : ""}" data-fs-el="bg" style="${fsBgCss(cfg)}"></div>`;
+    const camTag = o.edit && !o.mini ? `<span class="tp9-fs-tag">Facecam</span>` : "";
+    const gameTag = o.edit && !o.mini ? `<span class="tp9-fs-tag">Gameplay</span>` : "";
+    const camEl = `<div class="tp9-fs-panel" data-fs-el="cam" style="${fsPanelBoxCss(geo.cam, outW, outH)}">${camMedia}${camTag}</div>`;
+    const gameEl = `<div class="tp9-fs-panel" data-fs-el="game" style="${fsPanelBoxCss(geo.game, outW, outH)}">${gameMedia}${gameTag}</div>`;
+    const sepEl = `<div class="tp9-fs-sep" data-fs-el="sep" style="${fsSepStyleCss(geo.separator, outW, outH)}"></div>`;
+    const handle = o.edit ? `<div class="tp9-fs-handle" data-fs-drag="split" title="Drag to adjust split ratio" style="top:${(geo.separator.seamY / outH * 100).toFixed(3)}%"></div>` : "";
+    const arStyle = outH !== 1920 ? ` style="aspect-ratio:${outW}/${outH}"` : "";
+    return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}" data-fs="1"${arStyle}${o.play ? ` data-play="${esc(o.play)}"` : ""}>${bg}${camEl}${gameEl}${sepEl}${handle}${hook}${tplCap(look, {...o, group})}${o.edit ? `<div class="tp9-guide" hidden></div>` : ""}</div>`;
+  }
+
   const gv = look.game_src ? tplInset(look.game_src) : "";
   const pic = `<img src="${tplSrc("jpg")}" alt="" loading="lazy" decoding="async" style="${gv}">`;
   const mov = o.video ? tplVid(gv) : pic;
@@ -5408,12 +5691,6 @@ function tplPrev(look, o = {}) {
   // corners: % of the cam box's shorter side (50: fully round), as the clip draws them
   const cs = look.cam_style || {}, cst = (cs.r && m ? `border-radius:${tplPx(Math.min(cs.r, 50) / 100 * Math.min(m.w * 10.8, m.h * 19.2))};` : "") + (cs.bw ? `--cb:inset 0 0 0 ${tplPx(cs.bw)} #${cs.bc || "FFFFFF"};` : "");
   const cam = m ? `<div class="tp9-cam${o.edit ? " drag" : ""}${g.stack ? " stack" : ""}${real ? " real" : ""}${cs.r || cs.bw ? " styled" : ""}" data-drag="cam" data-name="Streamer cam" style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%;${cst}">${real || CAM_ART}${o.mini ? "" : "<b>Streamer cam</b>"}${o.edit ? `${RS}` : ""}</div>` : "";
-  const hf = h.font || "Poppins ExtraBold", hst = `top:${pct(hookY)};font-family:'pcf ${esc(hf)}',sans-serif;font-size:${tplPx((h.size || 96) * (S.tpl.hk?.[hf] || 1) * (S.tpl.em?.[hf] || .57))};color:#${h.color || "0E1014"};`
-    + (h.bg === false ? "background:none;" : `background:#${h.bgc || "FFFFFF"};`)
-    + ((h.outline ?? (h.bg === false ? 6 : 0)) ? `-webkit-text-stroke:${tplPx((h.outline ?? 6) * 2)} #000;paint-order:stroke fill;` : "-webkit-text-stroke:0;");
-  const hook = h.show ? `<div class="tp9-hook${o.edit ? " drag" : ""}" data-drag="hook" data-name="Heading" style="${hst}">${o.mini ? "" : h.upper ? "HE ACTUALLY DID IT 😭" : "he actually did it 😭"}</div>` : "";
-  if (o.play) S.tplPlay[o.play] = look;
-  const n = Math.max(1, Math.min(look.cap.per, 5)), group = o.play ? Math.floor(performance.now() / 1000 / TPL_STEP / n) : null;
   return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}"${o.play ? ` data-play="${esc(o.play)}"` : ""}>${band}${cam}${hook}${tplCap(look, {...o, group})}${o.edit ? `<div class="tp9-guide" hidden></div>` : ""}</div>`;
 }
 // One clock for every preview on the page: the words move on every TPL_STEP seconds, and the sample videos are
@@ -5581,6 +5858,7 @@ const LAYOUT_PRESETS = [
   ["Zoomed in", {layout: "zoom", cam: null, cam_style: NO_CAM_LOOK}],
   ["Fill the screen", {layout: "crop", cam: null, cam_style: NO_CAM_LOOK}],
   ["Podcast split", {layout: "podcast", cam: null, cam_style: NO_CAM_LOOK}],
+  ["4:5 Split Bar", {layout: "framed_split", cam: null, cam_style: NO_CAM_LOOK}],
   ["Cam on top", {layout: "crop", cam: {x: 0, y: 0, w: 100, h: 40}, cam_style: NO_CAM_LOOK}],
   ["Cam at the bottom", {layout: "crop", cam: {x: 0, y: 60, w: 100, h: 40}, cam_style: NO_CAM_LOOK}],
   ["Cam in the corner", {layout: "crop", cam: {x: 4, y: 4, w: 44, h: 17}, cam_style: {r: 18, bw: 4, bc: "FFFFFF"}}],
@@ -5633,13 +5911,47 @@ function drawTplEditor(body) {
         `<button type="button" role="tab" data-act="tpltab" data-k="${k}" aria-pressed="${E.tab === k}">${l}</button>`).join("")}</div><div id="tpectl"></div></div></div></div>`;
   tplPaint(); tplCtl();
 }
+function patchFramedSplitPreview(old, look, focus) {
+  const geo = computeFramedSplitGeometry(look.framedSplitConfig), cfg = geo.config;
+  const outW = geo.outW, outH = geo.outH;
+  old.className = `tp9${focus ? " f-" + focus : ""}`;
+  old.style.aspectRatio = outH !== 1920 ? `${outW}/${outH}` : "";
+  const bg = old.querySelector('[data-fs-el="bg"]');
+  if (bg) { bg.className = "tp9-fs-bg" + (cfg.barBgType === "blur" ? " blur" : ""); bg.style.cssText = fsBgCss(cfg); }
+  const camEl = old.querySelector('[data-fs-el="cam"]'), gameEl = old.querySelector('[data-fs-el="game"]');
+  const camSrc = look.cam_src || S.tpl.sample_cam || null, gameSrc = look.game_src || null;
+  if (camEl) {
+    camEl.style.cssText = fsPanelBoxCss(geo.cam, outW, outH);
+    const m = camEl.querySelector("video.tpv,img");
+    if (m) m.style.cssText = computeFramedSplitMediaCss(camSrc, geo.cam.w, geo.cam.h, geo.cam.framing);
+  }
+  if (gameEl) {
+    gameEl.style.cssText = fsPanelBoxCss(geo.game, outW, outH);
+    const m = gameEl.querySelector("video.tpv,img");
+    if (m) m.style.cssText = computeFramedSplitMediaCss(gameSrc, geo.game.w, geo.game.h, geo.game.framing);
+  }
+  const sepEl = old.querySelector('[data-fs-el="sep"]');
+  if (sepEl) sepEl.style.cssText = fsSepStyleCss(geo.separator, outW, outH);
+  const hdl = old.querySelector('[data-fs-drag="split"]');
+  if (hdl) hdl.style.top = (geo.separator.seamY / outH * 100).toFixed(3) + "%";
+  const fresh = document.createElement("div"); fresh.innerHTML = tplPrev(look, {edit: true, play: "edit", focus});
+  const n = fresh.firstElementChild;
+  for (const sel of [".tp9-hook", ".tp9-cap"]) {
+    const a = old.querySelector(":scope > " + sel), b = n.querySelector(":scope > " + sel);
+    if (a && b) a.replaceWith(b); else if (a) a.remove(); else if (b) old.querySelector(":scope > .tp9-guide").before(b);
+  }
+}
 function tplPaint() {
   const st = $("#tpestage"), E = S.tplEdit; if (!st) return;
   const focus = E.tab === "heading" ? "hook" : E.tab === "captions" ? "cap" : "video";
-  const old = st.querySelector(".tp9"), vid = st.querySelector("video.tpv");
+  const old = st.querySelector(".tp9");
+  if (E.look.layout === "framed_split" && old && old.dataset.fs === "1") {
+    patchFramedSplitPreview(old, E.look, focus);
+    return;
+  }
   // the same layout: only the words and the heading change, so the video keeps playing
   const key = E.look.layout + JSON.stringify([E.look.cam, E.look.cam_style, E.look.cam_src, E.look.game_src]);
-  if (old && old.dataset.layout === key) {   // (the loop redraws the captions on its next frame)
+  if (old && !old.dataset.fs && old.dataset.layout === key) {   // (the loop redraws the captions on its next frame)
     const fresh = document.createElement("div"); fresh.innerHTML = tplPrev(E.look, {edit: true, play: "edit", focus});
     const n = fresh.firstElementChild;
     old.className = n.className;
@@ -5700,13 +6012,94 @@ function tplCtl() {
       <div class="tpe-sec"><h4>Size and letters</h4>${range("hook.size", "Size", 60, 160, h.size || 96, v => v < 85 ? "Small" : v < 115 ? "Medium" : "Large")}${toggle("hook.upper", "Capital letters", !!h.upper)}</div>
       <div class="tpe-sec"><h4>Place</h4>${place("hook.y", h.y)}</div>` : ""}`;
   } else {
-    const lay = Object.entries(S.tpl.layouts || {}).map(([k, l]) => tile("layout", k, `${tplPrev({...E.look, layout: k, cam: k === "podcast" ? null : E.look.cam, hook: {...E.look.hook, show: false}, cap: {...c, y: null}}, {mini: true})}<em>${esc(l)}</em>`, E.look.layout === k)).join("");
-    const pod = E.look.layout === "podcast";
+    const lay = Object.entries(S.tpl.layouts || {}).map(([k, l]) => tile("layout", k, `${tplPrev({...E.look, layout: k, cam: k === "podcast" || k === "framed_split" ? null : E.look.cam, framedSplitConfig: k === "framed_split" ? cleanFramedSplitConfig(E.look.framedSplitConfig) : E.look.framedSplitConfig, hook: {...E.look.hook, show: false}, cap: {...c, y: null}}, {mini: true})}<em>${esc(l)}</em>`, E.look.layout === k)).join("");
+    const pod = E.look.layout === "podcast", isFs = E.look.layout === "framed_split";
     E.look.cam_style ||= {r: 0, bw: 0, bc: "FFFFFF"};
     const m = E.look.cam, at = (k, l, v) => `<button type="button" class="btn sm${m && JSON.stringify(m) === JSON.stringify(v) ? " primary" : ""}" data-act="tplcam" data-k="${k}">${l}</button>`;
-    const pre = presets(LAYOUT_PRESETS, E.look, v => ({...E.look, ...v, hook: {...E.look.hook, show: false}}));
-    box.innerHTML = `${pre}<div class="tpe-sec"><h4>Video</h4><div class="tpe-lays">${lay}</div>${m && tplGeo(E.look).stack ? `<p class="tpe-note">The cam fills the full width, so the game fills the rest of the screen.</p>` : ""}${pod ? `<p class="tpe-note">For podcasts: two people on screen are shown one above the other, one person fills the screen. It switches by itself with the camera.</p>` : ""}</div>
-      ${pod ? "" : `<div class="tpe-sec"><h4>Streamer cam</h4>${m ? `<p class="tpe-note">Your streamer's camera goes in this box. Drag it to move it, pull its corner to resize it.</p>
+    const pre = presets(LAYOUT_PRESETS, E.look, v => ({...E.look, ...v, framedSplitConfig: v.layout === "framed_split" ? defaultFramedSplitConfig() : E.look.framedSplitConfig, hook: {...E.look.hook, show: false}}));
+
+    let fsControls = "";
+    if (isFs) {
+      E.look.framedSplitConfig = cleanFramedSplitConfig(E.look.framedSplitConfig);
+      const fc = E.look.framedSplitConfig, geo = computeFramedSplitGeometry(fc), sep = fc.separator;
+      const fsRange = (path, label, min, max, step, val, fmt, opts = {}) =>
+        `<div class="tpe-row${opts.disabled ? " fs-disabled" : ""}"><span>${label}</span><div class="tpe-rng${opts.wide ? " fs-rng-wide" : ""}"><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-fs-r="${path}"${opts.disabled ? " disabled" : ""}><b>${fmt(val)}</b></div></div>`;
+      const fsTog = (path, label, on) => `<label class="tpe-row tpe-tog"><span>${label}</span><input type="checkbox" class="sw-tog" data-fs-t="${path}"${on ? " checked" : ""}></label>`;
+      const fsColor = (path, label, cur, swatches) =>
+        `<div class="tpe-row"><span>${label}</span><div class="tpe-sw">${swatches.map(x => `<button type="button" class="swc${x === cur ? " on" : ""}" style="background:#${x}" data-fs-b="${path}" data-v="${x}" aria-label="#${x}"></button>`).join("")}<label class="swc any" title="Any colour"><input type="color" data-fs-c="${path}" value="#${cur}"></label><input type="text" class="fs-hex" maxlength="7" data-fs-hex="${path}" value="#${cur}" aria-label="${label} hex"></div></div>`;
+      const fsAlignRow = (path, label, cur) =>
+        `<div class="tpe-row"><span>${label}</span><div class="seg">${[["left", "Left"], ["center", "Center"], ["right", "Right"]].map(([k, l]) => `<button type="button" data-fs-b="${path}" data-v="${k}" aria-pressed="${cur === k}">${l}</button>`).join("")}</div></div>`;
+      const barFmt = v => `${Number(v).toFixed(1)}% · ${Math.round(1920 * Number(v) / 100)} px`;
+      const aspectBtns = [["4:5", "4:5 (Default)"], ["1:1", "1:1 Square"], ["3:4", "3:4"], ["9:16", "9:16 Full"], ["custom", "Custom"]].map(([k, l]) =>
+        `<button type="button" class="fs-chip${fc.aspectPreset === k ? " on" : ""}" data-fs-b="aspectPreset" data-v="${k}">${l}</button>`).join("");
+      const ratioSnaps = [[35, "35/65"], [40, "40/60"], [50, "50/50"], [60, "60/40"]].map(([r, l]) =>
+        `<button type="button" class="fs-chip${Math.abs(fc.splitRatio - r) < 0.5 ? " on" : ""}" data-fs-b="splitRatio" data-v="${r}">${l}</button>`).join("");
+      const panFmt = v => (Number(v) > 0 ? "+" : "") + Math.round(Number(v)) + "%";
+      const framingCard = (role, title, fr, resetAct) => `<div class="fs-card"><div class="fs-card-h"><b>${title}</b><button type="button" class="btn sm ghost" data-act="${resetAct}">Reset framing</button></div>
+        ${fsRange(role + ".zoom", "Zoom", 100, 250, 1, fr.zoom, v => Math.round(v) + "%")}
+        ${fsRange(role + ".panX", "Pan X", -50, 50, 1, fr.panX, panFmt)}
+        ${fsRange(role + ".panY", "Pan Y", -50, 50, 1, fr.panY, panFmt)}</div>`;
+      const styleCard = (prefix, title, rad, bw, bc) => `<div class="fs-card"><div class="fs-card-h"><b>${title}</b></div>
+        ${fsRange(prefix + "Radius", "Rounded corners", 0, 48, 1, rad, v => Number(v) ? v + " px" : "None")}
+        ${fsRange(prefix + "BorderWidth", "Outer border", 0, 16, 1, bw, v => Number(v) ? v + " px" : "None")}
+        ${bw ? fsColor(prefix + "BorderColor", "Border colour", bc, FS_SEP_SWATCHES) : ""}</div>`;
+      const hasBarSpace = geo.totalBarSpace > 0;
+      const topLabel = fc.order === "cam_top" ? "Facecam on Top / Gameplay on Bottom" : "Gameplay on Top / Facecam on Bottom";
+
+      fsControls = `
+        <div class="tpe-sec"><div class="fs-head"><h4>Frame &amp; Black Bars</h4><button type="button" class="btn sm ghost" data-act="fsreset">Reset to defaults</button></div>
+          <p class="tpe-note">Active frame is ${geo.outW}×${geo.container.h} px (${fc.exportCanvasMode === "active" ? "exported cropped" : `on ${geo.outW}×${geo.outH} canvas`}). Drag the center bar in the preview to resize the split.</p>
+          <div class="fs-chips">${aspectBtns}</div>
+          ${fsTog("linkBars", "Link top & bottom bars", fc.linkBars)}
+          ${fsRange("topBarPct", "Top bar height", 0, 35, 0.1, Number(fc.topBarPct.toFixed(2)), barFmt, {wide: true})}
+          ${fsRange("bottomBarPct", "Bottom bar height", 0, 35, 0.1, Number(fc.bottomBarPct.toFixed(2)), barFmt, {wide: true})}
+          ${fsRange("verticalOffsetPct", "Vertical shift", -100, 100, 1, Math.round(fc.verticalOffsetPct), () => (geo.shiftPx > 0 ? "+" : "") + geo.shiftPx + " px", {disabled: !hasBarSpace, wide: true})}
+          <div class="tpe-row"><span>Bar fill</span><div class="seg"><button type="button" data-fs-b="barBgType" data-v="solid" aria-pressed="${fc.barBgType === "solid"}">Solid color</button><button type="button" data-fs-b="barBgType" data-v="blur" aria-pressed="${fc.barBgType === "blur"}">Blurred video</button></div></div>
+          ${fc.barBgType === "solid" ? fsColor("barBgColor", "Bar color", fc.barBgColor, FS_BAR_SWATCHES) : fsRange("barBlurStrength", "Blur strength", 2, 40, 1, fc.barBlurStrength, v => v + " px")}
+          <div class="tpe-row"><span>Export canvas</span><div class="seg"><button type="button" data-fs-b="exportCanvasMode" data-v="9:16" aria-pressed="${fc.exportCanvasMode === "9:16"}">9:16 with bars</button><button type="button" data-fs-b="exportCanvasMode" data-v="active" aria-pressed="${fc.exportCanvasMode === "active"}">Active frame only</button></div></div>
+        </div>
+        <div class="tpe-sec"><h4>Center Separator Bar</h4>
+          ${fsTog("separator.show", "Show separator", sep.show)}
+          ${sep.show ? `
+            ${fsRange("separator.thickness", "Thickness", 0, 40, 1, sep.thickness, v => Number(v) ? v + " px" : "None")}
+            ${fsRange("separator.widthPct", "Width", 10, 100, 1, sep.widthPct, v => v + "%")}
+            ${fsColor("separator.color", "Color", sep.color, FS_SEP_SWATCHES)}
+            ${fsRange("separator.opacity", "Opacity", 0, 100, 1, sep.opacity, v => v + "%")}
+            ${fsRange("separator.radius", "Corner radius", 0, 20, 1, sep.radius, v => Number(v) ? v + " px" : "Sharp")}
+            <div class="tpe-row"><span>Style</span><div class="seg"><button type="button" data-fs-b="separator.style" data-v="flat" aria-pressed="${sep.style === "flat"}">Flat solid</button><button type="button" data-fs-b="separator.style" data-v="glow" aria-pressed="${sep.style === "glow"}">Soft glow</button><button type="button" data-fs-b="separator.style" data-v="shadow" aria-pressed="${sep.style === "shadow"}">Subtle shadow</button></div></div>
+            ${sep.style === "glow" ? fsRange("separator.glowIntensity", "Glow intensity", 0, 100, 1, sep.glowIntensity, v => v + "%") : ""}
+            ${fsRange("separator.gap", "Gap around separator", 0, 24, 1, sep.gap, v => Number(v) ? v + " px" : "Flush")}
+          ` : `<p class="tpe-note">Facecam and gameplay join flush with 0 px gap.</p>`}
+        </div>
+        <div class="tpe-sec"><h4>Split Ratio, Order &amp; Panel Widths</h4>
+          ${fsRange("splitRatio", "Split height ratio", 20, 80, 0.5, fc.splitRatio, v => `${Math.round(v)}% / ${Math.round(100 - v)}%`, {wide: true})}
+          <div class="fs-chips">${ratioSnaps}</div>
+          <div class="fs-order"><span>${topLabel}</span><button type="button" class="btn sm" data-act="fsswap">Swap panels</button></div>
+          ${fsTog("linkWidths", "Link panel widths", fc.linkWidths)}
+          ${fsRange("camWidthPct", fc.linkWidths ? "Panel width" : "Facecam width", 40, 100, 1, fc.camWidthPct, v => v + "%")}
+          ${fc.camWidthPct < 100 ? fsAlignRow("camAlign", fc.linkWidths ? "Panel alignment" : "Facecam alignment", fc.camAlign) : ""}
+          ${fc.linkWidths ? "" : fsRange("gameWidthPct", "Gameplay width", 40, 100, 1, fc.gameWidthPct, v => v + "%") + (fc.gameWidthPct < 100 ? fsAlignRow("gameAlign", "Gameplay alignment", fc.gameAlign) : "")}
+          ${fsTog("linkPanelStyle", "Link panel corners & border", fc.linkPanelStyle)}
+          ${fc.linkPanelStyle
+            ? `${fsRange("camRadius", "Rounded corners", 0, 48, 1, fc.camRadius, v => Number(v) ? v + " px" : "None")}
+               ${fsRange("camBorderWidth", "Outer border", 0, 16, 1, fc.camBorderWidth, v => Number(v) ? v + " px" : "None")}
+               ${fc.camBorderWidth ? fsColor("camBorderColor", "Border colour", fc.camBorderColor, FS_SEP_SWATCHES) : ""}`
+            : styleCard("cam", "Facecam panel style", fc.camRadius, fc.camBorderWidth, fc.camBorderColor) + styleCard("game", "Gameplay panel style", fc.gameRadius, fc.gameBorderWidth, fc.gameBorderColor)}
+        </div>
+        <div class="tpe-sec"><h4>Crop, Zoom &amp; Pan</h4>
+          <p class="tpe-note">Nudge zoom (e.g. 105–115%) and Pan X on Gameplay to hide a leftover corner webcam without cutting off bottom subtitles.</p>
+          ${framingCard("camFraming", "Facecam framing", fc.camFraming, "fsresetcam")}
+          ${framingCard("gameFraming", "Gameplay framing", fc.gameFraming, "fsresetgame")}
+        </div>
+        <div class="tpe-sec"><h4>Streamer cam</h4>
+          <p class="tpe-note">Where's the cam in the stream? Used for the Facecam panel.</p>
+          <div class="seg"><button type="button" data-act="tplcsrc" data-k="ai" aria-pressed="${!E.look.cam_src}">AI picks it</button><button type="button" data-act="tplcsrc" data-k="draw" aria-pressed="${!!E.look.cam_src}">Draw it</button></div>
+          ${E.look.cam_src ? srcPic("cam", E.look.cam_src, "Cam") : aiPic()}
+        </div>`;
+    }
+
+    box.innerHTML = `${pre}<div class="tpe-sec"><h4>Video</h4><div class="tpe-lays">${lay}</div>${m && tplGeo(E.look).stack ? `<p class="tpe-note">The cam fills the full width, so the game fills the rest of the screen.</p>` : ""}${pod ? `<p class="tpe-note">For podcasts: two people on screen are shown one above the other, one person fills the screen. It switches by itself with the camera.</p>` : ""}${isFs ? `<p class="tpe-note">Pro 4:5 split-screen framing with letterbox safe zones, a customizable center divider, independent panel widths, and per-panel zoom &amp; pan.</p>` : ""}</div>
+      ${isFs ? fsControls : pod ? "" : `<div class="tpe-sec"><h4>Streamer cam</h4>${m ? `<p class="tpe-note">Your streamer's camera goes in this box. Drag it to move it, pull its corner to resize it.</p>
         <div class="tpe-cam">${at("top", "Top half", CAM_AT.top)}${at("bottom", "Bottom half", CAM_AT.bottom)}${at("corner", "Corner", CAM_AT.corner)}<span class="grow"></span><button type="button" class="btn sm ghost" data-act="tplcam" data-k="off">${ic("trash")}Remove</button></div>
         ${range("cam_style.r", "Rounded corners", 0, 50, E.look.cam_style.r, v => Number(v) >= 50 ? "Round" : Number(v) ? v + "%" : "None")}
         ${range("cam_style.bw", "Border", 0, 24, E.look.cam_style.bw, v => v ? v + " px" : "None")}
@@ -5720,19 +6113,103 @@ function tplCtl() {
         ${E.look.game_src ? srcPic("game", E.look.game_src, "Video") : ""}</div>`;
   }
 }
+function fsSet(path, v, rebuild = false) {
+  const E = S.tplEdit; if (!E) return;
+  E.look.framedSplitConfig = cleanFramedSplitConfig(E.look.framedSplitConfig);
+  const fc = E.look.framedSplitConfig;
+  if (path === "aspectPreset") {
+    if (FS_ASPECT_PRESETS[v]) {
+      const [t, b] = FS_ASPECT_PRESETS[v];
+      fc.topBarPct = t; fc.bottomBarPct = b; fc.verticalOffsetPct = 0; fc.aspectPreset = v;
+    } else fc.aspectPreset = "custom";
+    E.dirty = true; tplPaint(); return tplCtl();
+  }
+  const ks = path.split("."), last = ks.pop(), target = ks.reduce((o, k) => o[k], fc);
+  target[last] = v;
+  if (path === "topBarPct" && fc.linkBars) fc.bottomBarPct = v;
+  if (path === "bottomBarPct" && fc.linkBars) fc.topBarPct = v;
+  if (path === "linkBars" && v) fc.bottomBarPct = fc.topBarPct;
+  if (path === "camWidthPct" && fc.linkWidths) fc.gameWidthPct = v;
+  if (path === "camAlign" && fc.linkWidths) fc.gameAlign = v;
+  if (path === "linkWidths" && v) { fc.gameWidthPct = fc.camWidthPct; fc.gameAlign = fc.camAlign; }
+  if (path === "camRadius" && fc.linkPanelStyle) fc.gameRadius = v;
+  if (path === "camBorderWidth" && fc.linkPanelStyle) fc.gameBorderWidth = v;
+  if (path === "camBorderColor" && fc.linkPanelStyle) fc.gameBorderColor = v;
+  if (path === "linkPanelStyle" && v) { fc.gameRadius = fc.camRadius; fc.gameBorderWidth = fc.camBorderWidth; fc.gameBorderColor = fc.camBorderColor; }
+  if (path === "topBarPct" || path === "bottomBarPct" || path === "verticalOffsetPct" || path === "linkBars") {
+    fc.aspectPreset = detectFramedSplitAspect(fc.topBarPct, fc.bottomBarPct, fc.verticalOffsetPct);
+  }
+  E.look.framedSplitConfig = cleanFramedSplitConfig(fc);
+  E.dirty = true;
+  tplPaint();
+  if (rebuild) tplCtl();
+}
 function tplSet(path, v) {
   const ks = path.split("."), last = ks.pop(), o = ks.reduce((x, k) => x[k], S.tplEdit.look);
   o[last] = v; S.tplEdit.dirty = true; tplPaint();
 }
 document.addEventListener("click", e => {
+  const fsb = e.target.closest("#tpectl [data-fs-b]");
+  if (fsb && S.tplEdit) {
+    const p = fsb.dataset.fsB, v = fsb.dataset.v;
+    return fsSet(p, p === "splitRatio" ? Number(v) : v, true);
+  }
   const b = e.target.closest("#tpectl [data-tf]"); if (!b || !S.tplEdit) return;
   const v = b.dataset.v, path = b.dataset.tf;
-  if (path === "layout" && v === "podcast") S.tplEdit.look.cam = null;
+  if (path === "layout" && (v === "podcast" || v === "framed_split")) S.tplEdit.look.cam = null;
+  if (path === "layout" && v === "framed_split") S.tplEdit.look.framedSplitConfig = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
   tplSet(path, path === "cap.per" ? Number(v) : v); tplCtl();
 });
 document.addEventListener("input", e => {
   const t = e.target; if (!S.tplEdit) return;
   if (t.id === "tpe_name") { S.tplEdit.name = t.value; S.tplEdit.dirty = true; return; }
+  if (t.dataset.fsR) {
+    const p = t.dataset.fsR, val = Number(t.value), fc = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
+    const prevBw = (p === "camBorderWidth" ? fc.camBorderWidth : p === "gameBorderWidth" ? fc.gameBorderWidth : null);
+    const prevW = (p === "camWidthPct" ? fc.camWidthPct : p === "gameWidthPct" ? fc.gameWidthPct : null);
+    const prevBars = fc.topBarPct + fc.bottomBarPct;
+    const prevAspect = fc.aspectPreset;
+    fsSet(p, val, false);
+    const nf = S.tplEdit.look.framedSplitConfig, geo = computeFramedSplitGeometry(nf);
+    const b = t.nextElementSibling;
+    if (b) {
+      if (p === "topBarPct" || p === "bottomBarPct") b.textContent = `${val.toFixed(1)}% · ${Math.round(1920 * val / 100)} px`;
+      else if (p === "verticalOffsetPct") b.textContent = `${geo.shiftPx > 0 ? "+" : ""}${geo.shiftPx} px`;
+      else if (p === "splitRatio") b.textContent = `${Math.round(val)}% / ${Math.round(100 - val)}%`;
+      else if (p.endsWith("panX") || p.endsWith("panY")) b.textContent = `${val > 0 ? "+" : ""}${Math.round(val)}%`;
+      else if (p === "separator.radius") b.textContent = val ? val + " px" : "Sharp";
+      else if (p === "separator.gap") b.textContent = val ? val + " px" : "Flush";
+      else if (p === "separator.thickness" || p === "camRadius" || p === "gameRadius" || p === "camBorderWidth" || p === "gameBorderWidth") b.textContent = val ? val + " px" : "None";
+      else if (p === "barBlurStrength") b.textContent = val + " px";
+      else b.textContent = Math.round(val) + "%";
+    }
+    if ((p === "topBarPct" || p === "bottomBarPct") && nf.linkBars) {
+      const other = $(`#tpectl [data-fs-r="${p === "topBarPct" ? "bottomBarPct" : "topBarPct"}"]`);
+      if (other) { other.value = val; if (other.nextElementSibling) other.nextElementSibling.textContent = `${val.toFixed(1)}% · ${Math.round(1920 * val / 100)} px`; }
+    }
+    if ((prevBw !== null && (val > 0) !== (prevBw > 0))
+      || (prevW !== null && (val < 100) !== (prevW < 100))
+      || ((p === "topBarPct" || p === "bottomBarPct") && ((prevBars === 0) !== (nf.topBarPct + nf.bottomBarPct === 0) || prevAspect !== nf.aspectPreset))) {
+      tplCtl();
+    }
+    return;
+  }
+  if (t.dataset.fsC) {
+    const hex = t.value.slice(1).toUpperCase();
+    fsSet(t.dataset.fsC, hex, false);
+    const hx = $(`#tpectl [data-fs-hex="${t.dataset.fsC}"]`);
+    if (hx) hx.value = "#" + hex;
+    return;
+  }
+  if (t.dataset.fsHex) {
+    const clean = t.value.trim().replace(/^#/, "").toUpperCase();
+    if (/^[0-9A-F]{6}$/.test(clean)) {
+      fsSet(t.dataset.fsHex, clean, false);
+      const cp = $(`#tpectl [data-fs-c="${t.dataset.fsHex}"]`);
+      if (cp) cp.value = "#" + clean;
+    }
+    return;
+  }
   if (t.dataset.tr === "cam_style.bw" && (Number(t.value) > 0) !== (S.tplEdit.look.cam_style?.bw > 0)) { tplSet(t.dataset.tr, Number(t.value)); return tplCtl(); }
   if (t.dataset.tr) { tplSet(t.dataset.tr, Number(t.value)); const b = t.nextElementSibling; if (b) b.textContent = t.dataset.tr === "cap.size" ? (t.value < 95 ? "Small" : t.value < 140 ? "Medium" : "Large") : t.dataset.tr === "cap.glow" ? (t.value < 35 ? "Subtle" : t.value < 75 ? "Medium" : "Intense") : t.dataset.tr === "hook.size" ? (t.value < 85 ? "Small" : t.value < 115 ? "Medium" : "Large")
     : t.dataset.tr === "cam_style.r" ? (Number(t.value) >= 50 ? "Round" : Number(t.value) ? t.value + "%" : "None")
@@ -5741,6 +6218,8 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target; if (!S.tplEdit) return;
+  if (t.dataset.fsT) { fsSet(t.dataset.fsT, t.checked, true); return; }
+  if (t.dataset.fsC || t.dataset.fsHex) { tplCtl(); return; }
   if (t.dataset.tt) { tplSet(t.dataset.tt, t.checked); tplCtl(); }
   if (t.dataset.tc) tplCtl();
 });
@@ -5763,6 +6242,11 @@ document.addEventListener("pointerdown", e => {
 // A box moved or resized with the pointer, in % of its frame. Edges snap to the frame's edges.
 // Where a drawn part of the video lands in the clip (in 1080x1920 pixels): the cam's box, or the game's area.
 function tplDest(kind, look, b) {
+  if (look.layout === "framed_split") {
+    const geo = computeFramedSplitGeometry(look.framedSplitConfig);
+    const p = kind === "cam" ? geo.cam : geo.game;
+    return [p.w, p.h];
+  }
   if (kind === "cam") { const m = look.cam || {w: 100, h: 40}; return [m.w * 10.8, m.h * 19.2]; }
   const g = tplGeo(look);
   if (look.layout === "podcast") return [b.w * 16, b.h * 9];           // the speakers are found inside the part drawn
@@ -5857,6 +6341,26 @@ document.addEventListener("pointerdown", e => {
   const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); stage.classList.remove("dragging"); guide.hidden = true; tplCtl(); };
   el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
 });
+// direct drag handle on the center separator inside the live 9:16 preview (4:5 Split Bar)
+document.addEventListener("pointerdown", e => {
+  const el = e.target.closest("#tpestage [data-fs-drag=split]"); if (!el || !S.tplEdit || S.tplEdit.look.layout !== "framed_split") return;
+  e.preventDefault(); e.stopPropagation();
+  const stage = $("#tpestage .tp9"), r = stage.getBoundingClientRect();
+  const geo0 = computeFramedSplitGeometry(S.tplEdit.look.framedSplitConfig);
+  const cTopPx = r.top + (geo0.container.y / geo0.outH) * r.height;
+  const cHeightPx = (geo0.container.h / geo0.outH) * r.height;
+  stage.classList.add("dragging"); el.setPointerCapture(e.pointerId);
+  const move = ev => {
+    let pct = Math.max(20, Math.min(80, ((ev.clientY - cTopPx) / Math.max(1, cHeightPx)) * 100));
+    if (Math.abs(pct - 50) < 1.2) pct = 50;
+    pct = Math.round(pct * 2) / 2;
+    fsSet("splitRatio", pct, false);
+    const rng = $('#tpectl [data-fs-r="splitRatio"]');
+    if (rng) { rng.value = pct; if (rng.nextElementSibling) rng.nextElementSibling.textContent = `${Math.round(pct)}% / ${Math.round(100 - pct)}%`; }
+  };
+  const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); stage.classList.remove("dragging"); tplCtl(); };
+  el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
+});
 async function tplAct(a, d) {
   if (a === "tplnew") return tplOpen({name: "My style", look: tplOf(S.tpl.default).look}, true);
   if (a === "tplcopy") return tplOpen(tplOf(d.id), true);
@@ -5867,8 +6371,30 @@ async function tplAct(a, d) {
     const E = S.tplEdit, i = Number(d.i);
     if (d.k === "captions") Object.assign(E.look.cap, CAP_NEON_DEF, CAP_PRESETS[i][1]);
     else if (d.k === "heading") Object.assign(E.look.hook, HOOK_PRESETS[i][1]);
-    else { const v = LAYOUT_PRESETS[i][1]; E.look.layout = v.layout; E.look.cam = v.cam ? {...v.cam} : null; E.look.cam_style = {...v.cam_style}; }
+    else {
+      const v = LAYOUT_PRESETS[i][1];
+      E.look.layout = v.layout; E.look.cam = v.cam ? {...v.cam} : null; E.look.cam_style = {...v.cam_style};
+      if (v.layout === "framed_split") { E.look.framedSplitConfig = defaultFramedSplitConfig(); E.look.hook.y = null; }
+    }
     E.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "fsswap") {
+    const fc = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
+    return fsSet("order", fc.order === "cam_top" ? "game_top" : "cam_top", true);
+  }
+  if (a === "fsreset") {
+    S.tplEdit.look.framedSplitConfig = defaultFramedSplitConfig(); S.tplEdit.look.hook.y = null;
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "fsresetcam") {
+    S.tplEdit.look.framedSplitConfig = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
+    S.tplEdit.look.framedSplitConfig.camFraming = {zoom: 100, panX: 0, panY: 0};
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "fsresetgame") {
+    S.tplEdit.look.framedSplitConfig = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
+    S.tplEdit.look.framedSplitConfig.gameFraming = {zoom: 100, panX: 0, panY: 0};
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
   }
   if (a === "tplaicam") {
     S.tplAiBusy = true; tplCtl();
@@ -6673,7 +7199,7 @@ document.addEventListener("click", async e => {
     }
     if (a === "tour") return startTour();
     if (a === "whatsnew") return go("updates");
-    if (a.startsWith("tpl") || a === "gotpls" || a === "cbopts" || a === "cbsave") return tplAct(a, d);
+    if (a.startsWith("tpl") || a === "gotpls" || a === "cbopts" || a === "cbsave" || a === "fsswap" || a === "fsreset" || a === "fsresetcam" || a === "fsresetgame") return tplAct(a, d);
     if (a === "cdremake") { const v = $("#cd_tpl")?.value; if (!v) return;
       await send(`/api/jobs/${D.jid}/clips/${D.cid}/render`, {template: v}); toast("Making it again in this style. Posts wait for the new version.", "ok"); await tick(); return drawClipDlg(true); }
     if (a === "settab") { e.preventDefault(); if (S.tplEdit?.dirty && !await ask("Leave without saving?", "Your changes to this style are lost.", "Leave", true)) return;

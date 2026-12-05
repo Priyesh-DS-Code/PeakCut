@@ -7,7 +7,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from . import config, roman, split, templates
+from . import config, framed_split, roman, split, templates
 from .media import NO_WINDOW, run
 
 W, H = config.OUT_W, config.OUT_H
@@ -168,7 +168,8 @@ LAYOUTS = {"blur": "Full frame + blurred fill", "zoom": "Zoomed in + blurred fil
            "left": "Fill the screen, keep the left side", "right": "Fill the screen, keep the right side",
            "fit": "Full frame on black", "split": "Split screen: left half on top, right half below (two people)",
            "gameplay": "Gameplay fills the screen, facecam in the corner",
-           "podcast": "Podcast split screen: two people one above the other, one full screen, switching with the camera"}
+           "podcast": "Podcast split screen: two people one above the other, one full screen, switching with the camera",
+           "framed_split": "4:5 split bar: facecam and gameplay stacked 50/50 with a center divider and black bars"}
 _FILLS = ("crop", "left", "right", "gameplay")      # layouts where the picture covers the whole frame
 
 
@@ -201,10 +202,13 @@ def _groups(words, per, max_chars=16):
 
 def geometry(src_w, src_h, layout):
     """Where the video sits in the 1080x1920 frame, and where hook and captions go."""
-    if src_h >= src_w and layout != "crop":
+    if src_h >= src_w and layout not in ("crop", "framed_split"):
         layout = "crop"  # already vertical or square: nothing to gain from a blurred fill
     if layout not in LAYOUTS:
         layout = "blur"
+    if layout == "framed_split":
+        geo = framed_split.compute_framed_split_geometry(None)
+        return layout, geo["container"]["h"], geo["hookY"], geo["capY"]
     if layout in ("blur", "fit"):
         fg_h = min(H, int(round(W * src_h / src_w / 2)) * 2)
     elif layout == "zoom":
@@ -472,7 +476,7 @@ def _placed(groups, places, start):
 
 
 def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y, note="", info=None, show_hook=True, hook_look=None,
-              script="", places=None) -> str:
+              script="", places=None, play_w=W, play_h=H) -> str:
     """style_name: a template's caption settings (dict), or one of the old style names. script: "ur" or "hi" when the
     captions are in Urdu or Hindi script. places: where the captions go over time, when the layout changes."""
     st = _cap_style(style_name)
@@ -486,8 +490,8 @@ def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y, not
     strong = {_key(h) for h in highlight if _key(h)}
     head = f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: {W}
-PlayResY: {H}
+PlayResX: {play_w}
+PlayResY: {play_h}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 
@@ -708,6 +712,14 @@ def needed_height(look, cam_src=None, aspect=16 / 9) -> int:
 
     def want(rw, rh, dw, dh):        # the source height at which this part (shares rw x rh) fills dw x dh sharply
         return max(dw / (rw * aspect), dh / rh) / SLACK
+    if look["layout"] == "framed_split":
+        geo = framed_split.compute_framed_split_geometry(look.get("framedSplitConfig"))
+        g_zoom = geo["game"]["framing"]["zoom"] / 100.0
+        c_zoom = geo["cam"]["framing"]["zoom"] / 100.0
+        need = want(gs["w"], gs["h"], geo["game"]["w"] * g_zoom, geo["game"]["h"] * g_zoom)
+        cbox = cam_src or look.get("cam_src") or {"w": 0.22, "h": 0.22}
+        need = max(need, want(cbox["w"], cbox["h"], geo["cam"]["w"] * c_zoom, geo["cam"]["h"] * c_zoom))
+        return next((q for q in QUALITIES if q >= need), QUALITIES[-1])
     if cam and cam["stack"]:
         dw, dh = W, H - cam["bh"]
     elif look["layout"] in _FILLS or look["layout"] == "podcast":    # a podcast split enlarges narrow parts
@@ -773,19 +785,215 @@ def cam_filter(cam, layout, fg_h, crop="", frame=None):
                if "border" in frame else f"[vg][cm]overlay={cam['bx']}:{cam['by']}:shortest=1[v0];"))
 
 
+def _hex_rgb(code: str) -> tuple:
+    h = str(code or "FFFFFF").strip().lstrip("#").upper()
+    if len(h) != 6:
+        h = "FFFFFF"
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def _panel_frame_assets(panel: dict, out_dir: Path, prefix: str) -> dict:
+    """Create rounded-corner mask and/or outer-border PNG overlays for one framed_split panel."""
+    r, bw = int(panel.get("radius") or 0), int(panel.get("borderWidth") or 0)
+    if not (r or bw):
+        return {}
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return {}
+    w, h = int(panel["w"]), int(panel["h"])
+    r = max(0, min(r, min(w, h) // 2))
+    k = 3
+    out = {}
+    if r > 0:
+        m = Image.new("L", (w * k, h * k), 0)
+        ImageDraw.Draw(m).rounded_rectangle((0, 0, w * k - 1, h * k - 1), radius=r * k, fill=255)
+        p = out_dir / f"{prefix}.mask.png"
+        m.resize((w, h), Image.LANCZOS).save(p)
+        out["mask"] = p
+    if bw > 0:
+        rgb = _hex_rgb(panel.get("borderColor") or "FFFFFF")
+        b = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+        half = bw * k / 2.0
+        ImageDraw.Draw(b).rounded_rectangle((half, half, w * k - 1 - half, h * k - 1 - half),
+                                            radius=max(0, (r - bw / 2.0)) * k, outline=rgb + (255,), width=bw * k)
+        p = out_dir / f"{prefix}.border.png"
+        b.resize((w, h), Image.LANCZOS).save(p)
+        out["border"] = p
+    return out
+
+
+def framed_split_assets(geo: dict, out_dir: Path, name: str) -> dict:
+    """Create any PNG mask/border/separator overlays needed by a framed_split clip."""
+    assets = {}
+    for role in ("cam", "game"):
+        got = _panel_frame_assets(geo[role], out_dir, f"{name}.fs_{role}")
+        for k, path in got.items():
+            assets[f"{role}_{k}"] = {"path": path}
+    sep = geo["separator"]
+    if sep["show"] and (sep["radius"] > 0 or sep["style"] in ("glow", "shadow")):
+        try:
+            from PIL import Image, ImageDraw, ImageFilter
+            pad = 44 if sep["style"] in ("glow", "shadow") else 0
+            bx0 = max(0, sep["x"] - pad)
+            by0 = max(0, sep["y"] - pad)
+            bx1 = min(geo["outW"], sep["x"] + sep["w"] + pad)
+            by1 = min(geo["outH"], sep["y"] + sep["h"] + pad)
+            bw, bh = max(2, bx1 - bx0), max(2, by1 - by0)
+            rx0, ry0 = sep["x"] - bx0, sep["y"] - by0
+            rx1, ry1 = rx0 + sep["w"] - 1, ry0 + sep["h"] - 1
+            rgb = _hex_rgb(sep["color"])
+            alpha = max(0, min(255, int(round(255 * sep["opacity"]))))
+            canvas = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+            if sep["style"] == "glow" and sep["glowIntensity"] > 0:
+                gi = sep["glowIntensity"] / 100.0
+                g_alpha = max(1, min(255, int(round(alpha * (0.35 + 0.65 * gi)))))
+                gl = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+                ImageDraw.Draw(gl).rounded_rectangle((rx0, ry0, rx1, ry1), radius=sep["radius"], fill=rgb + (g_alpha,))
+                gl = gl.filter(ImageFilter.GaussianBlur(radius=max(2.0, 4.0 + 18.0 * gi)))
+                canvas = Image.alpha_composite(canvas, gl)
+            elif sep["style"] == "shadow":
+                s_alpha = max(1, min(255, int(round(135 * sep["opacity"]))))
+                sh = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+                ImageDraw.Draw(sh).rounded_rectangle((rx0, ry0 + 3, rx1, ry1 + 3), radius=sep["radius"], fill=(0, 0, 0, s_alpha))
+                sh = sh.filter(ImageFilter.GaussianBlur(radius=6.0))
+                canvas = Image.alpha_composite(canvas, sh)
+            k = 3
+            core = Image.new("RGBA", (bw * k, bh * k), (0, 0, 0, 0))
+            ImageDraw.Draw(core).rounded_rectangle((rx0 * k, ry0 * k, (rx1 + 1) * k - 1, (ry1 + 1) * k - 1),
+                                                   radius=sep["radius"] * k, fill=rgb + (alpha,))
+            canvas = Image.alpha_composite(canvas, core.resize((bw, bh), Image.LANCZOS))
+            p = out_dir / f"{name}.fs_sep.png"
+            canvas.save(p)
+            assets["sep"] = {"path": p, "x": bx0, "y": by0}
+        except ImportError:
+            pass
+    return assets
+
+
+def _norm_crop_box(box, src_w: int, src_h: int) -> tuple:
+    """Convert a normalized {x, y, w, h} source crop box to clamped pixel coordinates."""
+    if not isinstance(box, dict):
+        return 0, 0, src_w, src_h
+    try:
+        sx = max(0, min(src_w - 2, int(round(src_w * float(box["x"])))))
+        sy = max(0, min(src_h - 2, int(round(src_h * float(box["y"])))))
+        sw = max(2, min(src_w - sx, int(round(src_w * float(box["w"])))))
+        sh = max(2, min(src_h - sy, int(round(src_h * float(box["h"])))))
+        return sx, sy, sw, sh
+    except (KeyError, TypeError, ValueError):
+        return 0, 0, src_w, src_h
+
+
+def framed_split_filter(geo: dict, src_w: int, src_h: int, cam_src=None, game_src=None, assets: dict = None) -> str:
+    """Build the FFmpeg filtergraph for the 4:5 Split Bar (framed_split) layout.
+
+    Uses RGBA compositing for pixel-exact panel rects and converts the final even-dimensioned
+    canvas to yuv420p so libx264/h264_qsv never fail with odd-dimension errors.
+    """
+    assets = assets or {}
+    cfg = geo["config"]
+    out_w, out_h = geo["outW"], geo["outH"]
+    fps = config.OUT_FPS
+    parts = []
+
+    if cfg["barBgType"] == "blur":
+        parts.append(f"[0:v]fps={fps},split=3[fs_bg0][fs_cam0][fs_game0]")
+        pw = max(64, _even(out_w / 4))
+        ph = max(64, _even(out_h / 4))
+        blur_r = max(1, min(min(pw, ph) // 4 - 1, int(round(cfg["barBlurStrength"] * 0.5))))
+        parts.append(
+            f"[fs_bg0]scale={pw}:{ph}:force_original_aspect_ratio=increase,crop={pw}:{ph},"
+            f"boxblur={blur_r}:2,scale={out_w}:{out_h},eq=brightness=-0.12:saturation=1.1,setsar=1,format=rgba[fs_bg]"
+        )
+    else:
+        parts.append(f"[0:v]fps={fps},split=2[fs_cam0][fs_game0]")
+        parts.append(f"color=c=0x{cfg['barBgColor']}:s={out_w}x{out_h}:r={fps},format=rgba[fs_bg]")
+
+    def _panel_chain(in_lbl: str, out_lbl: str, panel: dict, src_box, role: str):
+        sx, sy, sw, sh = _norm_crop_box(src_box, src_w, src_h)
+        sc = framed_split.compute_panel_scale_crop(sw, sh, panel["w"], panel["h"], panel["framing"])
+        crop_pre = f"crop={sw}:{sh}:{sx}:{sy}," if (sx, sy, sw, sh) != (0, 0, src_w, src_h) else ""
+        chain = (f"[{in_lbl}]{crop_pre}format=rgba,"
+                 f"scale={sc['scaledW']}:{sc['scaledH']}:flags=lanczos,"
+                 f"crop={sc['dstW']}:{sc['dstH']}:{sc['cropX']}:{sc['cropY']},setsar=1")
+        mk = assets.get(f"{role}_mask")
+        if mk and "idx" in mk:
+            parts.append(f"{chain}[{out_lbl}_raw]")
+            parts.append(f"[{mk['idx']}:v]format=gray,scale={panel['w']}:{panel['h']}[{out_lbl}_mk]")
+            parts.append(f"[{out_lbl}_raw][{out_lbl}_mk]alphamerge=shortest=1[{out_lbl}]")
+        else:
+            parts.append(f"{chain}[{out_lbl}]")
+
+    _panel_chain("fs_cam0", "fs_cam", geo["cam"], cam_src, "cam")
+    _panel_chain("fs_game0", "fs_game", geo["game"], game_src, "game")
+
+    cur = "fs_bg"
+    step = 0
+    for role, lbl in (("cam", "fs_cam"), ("game", "fs_game")):
+        p = geo[role]
+        nxt = f"fs_c{step}"
+        step += 1
+        parts.append(f"[{cur}][{lbl}]overlay={p['x']}:{p['y']}:shortest=1:format=rgb[{nxt}]")
+        cur = nxt
+        bd = assets.get(f"{role}_border")
+        if bd and "idx" in bd:
+            nxt2 = f"fs_c{step}"
+            step += 1
+            parts.append(f"[{cur}][{bd['idx']}:v]overlay={p['x']}:{p['y']}:shortest=1:format=rgb[{nxt2}]")
+            cur = nxt2
+        elif p["borderWidth"] > 0:
+            nxt2 = f"fs_c{step}"
+            step += 1
+            parts.append(
+                f"[{cur}]drawbox=x={p['x']}:y={p['y']}:w={p['w']}:h={p['h']}:"
+                f"color=0x{p['borderColor']}@1.0:t={p['borderWidth']}[{nxt2}]"
+            )
+            cur = nxt2
+
+    sep = geo["separator"]
+    if sep["show"]:
+        sep_asset = assets.get("sep")
+        if sep_asset and "idx" in sep_asset:
+            nxt = f"fs_c{step}"
+            step += 1
+            parts.append(f"[{cur}][{sep_asset['idx']}:v]overlay={sep_asset['x']}:{sep_asset['y']}:shortest=1:format=rgb[{nxt}]")
+            cur = nxt
+        else:
+            if sep["style"] == "shadow":
+                nxt_s = f"fs_c{step}"
+                step += 1
+                sy_s = min(out_h - 1, sep["y"] + 3)
+                parts.append(
+                    f"[{cur}]drawbox=x={sep['x']}:y={sy_s}:w={sep['w']}:h={sep['h']}:"
+                    f"color=0x000000@{sep['opacity'] * 0.45:.3f}:t=fill[{nxt_s}]"
+                )
+                cur = nxt_s
+            nxt = f"fs_c{step}"
+            step += 1
+            parts.append(
+                f"[{cur}]drawbox=x={sep['x']}:y={sep['y']}:w={sep['w']}:h={sep['h']}:"
+                f"color=0x{sep['color']}@{sep['opacity']:.3f}:t=fill[{nxt}]"
+            )
+            cur = nxt
+
+    parts.append(f"[{cur}]format=yuv420p,setsar=1[v0]")
+    return ";".join(parts) + ";"
+
+
 LOGO_BOX = {"s": (220, 70), "m": (320, 100), "l": (420, 130)}          # the most room a logo gets, by size
 LOGO_AT = {"tl": "44:56", "tc": "(W-w)/2:56", "tr": "W-w-44:56", "bl": "44:H-h-300", "bc": "(W-w)/2:H-h-300", "br": "W-w-44:H-h-300"}
 LOGO_STILL, LOGO_MOVING = (".png", ".jpg", ".jpeg", ".webp"), (".gif", ".mp4", ".mov", ".webm")
 
 
-def _logo(logo, n):
+def _logo(logo, n, out_w=W, out_h=H):
     """ffmpeg inputs and the filter that scales this logo for input n. A full-frame one (a 1080x1920 template with the
     logo already in place) covers the whole clip; any other sits in a corner, clear of the heading and the captions."""
     path = Path(logo["path"])
     ext = path.suffix.lower()
     args = ["-ignore_loop", "0"] if ext == ".gif" else ["-stream_loop", "-1"] if ext in LOGO_MOVING else ["-loop", "1"]
     if logo.get("pos") == "full":
-        return args + ["-i", str(path)], f"[{n}:v]scale={W}:{H},format=rgba[lg]", "0:0"
+        return args + ["-i", str(path)], f"[{n}:v]scale={out_w}:{out_h},format=rgba[lg]", "0:0"
     bw, bh = LOGO_BOX.get(logo.get("size"), LOGO_BOX["m"])
     return (args + ["-i", str(path)], f"[{n}:v]scale=w={bw}:h={bh}:force_original_aspect_ratio=decrease,format=rgba[lg]",
             LOGO_AT.get(logo.get("pos"), LOGO_AT["tl"]))
@@ -809,37 +1017,46 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
         gw, gh = min(_even(src_w * gs["w"]), src_w - gx), min(_even(src_h * gs["h"]), src_h - gy)
         crop = f"crop={gw}:{gh}:{gx}:{gy},"
     seen_w, seen_h = (gw, gh) if gs else (src_w, src_h)
-    want, podcast = look["layout"], None
-    if want == "podcast":                 # who is on screen, shot by shot (studio/split.py)
-        try:
-            podcast = split.plan(src, start, end, seen_w, seen_h, crop)
-        except Exception:  # noqa: BLE001 - the clip is still made, whole over a blurred fill
-            traceback.print_exc()
-        if not podcast:
-            want = "blur"
-    layout, fg_h, hook_y, cap_y = geometry(seen_w, seen_h, want)
-    if podcast:
-        layout, hook_y, cap_y = "podcast", 200, H // 2
-    cam = None if podcast else cam_plan(look.get("cam"), look.get("cam_src") or extras.get("cam"), src_w, src_h)   # drawn on the style, else found
-    # The gameplay layout: the webcam (found in pixels of the source, clip["facecam"]) in the top corner of the game,
-    # and the heading just below it. With a style's own cam box, that box is used instead.
-    face = clip.get("facecam") if layout == "gameplay" and not cam and not gs else None
-    if layout == "gameplay" and not (face and len(face) == 4):
-        layout, face = "crop", None       # no webcam found: the game fills the screen, which is still the right shape
-    hook_y = _hook_y(layout, hook_y, face)
-    if cam and cam["stack"]:              # cam above or below the game: captions on the line between, heading in the game
-        cap_y = cam["seam"]
-        hook_y = H - 380 if cam["by"] == 0 else 300
+    want, podcast, fs_geo = look["layout"], None, None
+    out_w, out_h = W, H
+    if want == "framed_split":
+        fs_geo = framed_split.compute_framed_split_geometry(look.get("framedSplitConfig"), W, H)
+        layout = "framed_split"
+        fg_h = fs_geo["container"]["h"]
+        hook_y, cap_y = fs_geo["hookY"], fs_geo["capY"]
+        out_w, out_h = fs_geo["outW"], fs_geo["outH"]
+        cam, face = None, None
+    else:
+        if want == "podcast":                 # who is on screen, shot by shot (studio/split.py)
+            try:
+                podcast = split.plan(src, start, end, seen_w, seen_h, crop)
+            except Exception:  # noqa: BLE001 - the clip is still made, whole over a blurred fill
+                traceback.print_exc()
+            if not podcast:
+                want = "blur"
+        layout, fg_h, hook_y, cap_y = geometry(seen_w, seen_h, want)
+        if podcast:
+            layout, hook_y, cap_y = "podcast", 200, H // 2
+        cam = None if podcast else cam_plan(look.get("cam"), look.get("cam_src") or extras.get("cam"), src_w, src_h)   # drawn on the style, else found
+        # The gameplay layout: the webcam (found in pixels of the source, clip["facecam"]) in the top corner of the game,
+        # and the heading just below it. With a style's own cam box, that box is used instead.
+        face = clip.get("facecam") if layout == "gameplay" and not cam and not gs else None
+        if layout == "gameplay" and not (face and len(face) == 4):
+            layout, face = "crop", None       # no webcam found: the game fills the screen, which is still the right shape
+        hook_y = _hook_y(layout, hook_y, face)
+        if cam and cam["stack"]:              # cam above or below the game: captions on the line between, heading in the game
+            cap_y = cam["seam"]
+            hook_y = H - 380 if cam["by"] == 0 else 300
     places = split.cap_places(podcast) if podcast and look["cap"]["y"] is None else None
     if look["cap"]["y"] is not None:                     # the template puts the captions somewhere of its own
-        cap_y = int(H * look["cap"]["y"] / 100)
+        cap_y = int(out_h * look["cap"]["y"] / 100)
     if look["hook"]["y"] is not None:
-        hook_y = int(H * look["hook"]["y"] / 100)
+        hook_y = int(out_h * look["hook"]["y"] / 100)
     info = {"emoji": []}
     show_caps = look["cap"]["show"] and clip.get("captions", True) is not False     # the style, and the captions switch
     ass = build_ass(words if show_caps else [], start, end, clip.get("hook", ""), look["cap"], clip.get("highlight_words", []),
                     hook_y, cap_y, note=extras.get("note", ""), info=info, show_hook=look["hook"]["show"],
-                    hook_look=look["hook"], script=clip.get("script") or "", places=places)
+                    hook_look=look["hook"], script=clip.get("script") or "", places=places, play_w=out_w, play_h=out_h)
     # The clip is made in a short work folder and moved into place afterwards. The caption step of ffmpeg cannot
     # open files whose full path is longer than 260 characters on Windows, which a data folder deep inside other
     # folders easily reaches. Inside the work folder every name is short and relative (a drive colon would also
@@ -849,35 +1066,47 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
         # The title and description are also written into the file itself, for any place that reads them from it.
         meta = {"title": clip.get("title") or "", "description": clip.get("description") or "", "comment": clip.get("description") or ""}
         got = _render_in(work, src, out_dir, name, start, end, layout, fg_h, ass, look, cam, crop, face, info, extras, meta,
-                         picture=split.graph(podcast, crop) if podcast else "")
+                         picture=split.graph(podcast, crop) if podcast else "",
+                         fs_geo=fs_geo, src_size=(src_w, src_h))
         return dict(got, layout=layout)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
 def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layout, fg_h, ass: str, look, cam, crop, face,
-               info, extras, meta, picture="") -> dict:
+               info, extras, meta, picture="", fs_geo=None, src_size=(1920, 1080)) -> dict:
     global _qsv_ok
     (work / f"{name}.ass").write_text(ass, encoding="utf-8")
     (work / "f").mkdir()
     for f in config.FONTS_DIR.glob("*.ttf"):
         shutil.copyfile(f, work / "f" / f.name)
     more, last, n, frame = [], "v1", 1, {}
-    if cam:                                              # the cam's rounded corners and border: pictures, as inputs
-        for k, f in cam_frame(cam, look.get("cam_style"), work, name).items():
-            more += ["-loop", "1", "-i", f.name]
-            frame[k] = n
+    out_w, out_h = (fs_geo["outW"], fs_geo["outH"]) if fs_geo else (W, H)
+    if fs_geo:
+        fs_assets = framed_split_assets(fs_geo, work, name)
+        for k, meta_a in fs_assets.items():
+            more += ["-loop", "1", "-i", meta_a["path"].name]
+            meta_a["idx"] = n
             n += 1
-    if picture:                                           # the podcast split's own graph
-        fc = picture
-    elif cam:
-        fc = cam_filter(cam, layout, fg_h, crop, frame)
+        fc = framed_split_filter(fs_geo, src_size[0], src_size[1],
+                                 cam_src=look.get("cam_src") or extras.get("cam"),
+                                 game_src=look.get("game_src"), assets=fs_assets)
     else:
-        fc = _filter(layout, fg_h, face).replace("[0:v]", "[0:v]" + crop, 1)
+        if cam:                                              # the cam's rounded corners and border: pictures, as inputs
+            for k, f in cam_frame(cam, look.get("cam_style"), work, name).items():
+                more += ["-loop", "1", "-i", f.name]
+                frame[k] = n
+                n += 1
+        if picture:                                           # the podcast split's own graph
+            fc = picture
+        elif cam:
+            fc = cam_filter(cam, layout, fg_h, crop, frame)
+        else:
+            fc = _filter(layout, fg_h, face).replace("[0:v]", "[0:v]" + crop, 1)
     fc += f"[v0]ass={name}.ass:fontsdir=f[v1]"
     logo = extras.get("logo")
     if logo and Path(logo.get("path", "")).is_file():
-        args, scale, at = _logo(logo, n)
+        args, scale, at = _logo(logo, n, out_w, out_h)
         more += args
         fc += f";{scale};[{last}][lg]overlay={at}:shortest=1[vl]"
         last, n = "vl", n + 1

@@ -834,7 +834,7 @@ def render_one(job, clip, words):
         if who or job.get("campaign"):   # its campaign's hashtags first, the campaign's logo and small text on the video
             clip["hashtags"] = creators.with_tags(who, clip.get("hashtags"), job.get("campaign"))
         extras = creators.clip_extras(who, job.get("campaign")) if (who or job.get("campaign")) else None
-        if isinstance(clip.get("look"), dict) and clip["look"].get("cam"):       # a style with the streamer's cam
+        if isinstance(clip.get("look"), dict) and (clip["look"].get("cam") or clip["look"].get("layout") == "framed_split"):       # a style with the streamer's cam
             box = clip["look"].get("cam_src") or _cam_box(job, who, src)          # drawn on the style, else found
             if box:
                 extras = {**(extras or {}), "cam": box}
