@@ -2063,7 +2063,7 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tpe-tabs{margin-bottom:14px}
 .tpe-sec{padding:0 0 16px;margin-bottom:16px;border-bottom:1px solid var(--line)}.tpe-sec:last-child{border-bottom:0}
 .tpe-sec h4{margin:0 0 10px;font-size:13px}
-.tpe-anims,.tpe-lays{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.tpe-lays{grid-template-columns:repeat(3,minmax(0,110px))}
+.tpe-anims,.tpe-lays{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.tpe-lays{grid-template-columns:repeat(3,minmax(0,110px))}
 .tpe-opt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;min-width:0;transition:border-color .15s ease,background-color .15s ease}
 .tpe-opt:hover{border-color:var(--brand)}.tpe-opt.on{border-color:var(--brand);background:var(--brand-soft)}
 .tpe-opt .tp9{border-radius:6px;max-width:72px}.tpe-opt em{font-style:normal;font-size:12px;font-weight:600}
@@ -2082,6 +2082,7 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tpe-place{display:flex;align-items:center;gap:8px}.tpe-place b{font-size:13px}
 .campbar .cb-w{margin:0 -2px}
 .ce3-tpl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (max-width:960px){.tpe-anims{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:760px){.tpe-body{grid-template-columns:1fr}.tpe-l{position:static;max-width:240px;margin:0 auto}.tpe-anims{grid-template-columns:repeat(3,1fr)}}
 /* ---- the style picker */
 .tpc{display:inline-flex;min-width:0}
@@ -2138,8 +2139,8 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .camf-box{position:absolute;border:2px solid var(--brand);background:rgba(255,139,51,.18);cursor:move;touch-action:none}
 .camf-box b{position:absolute;left:16px;top:0;background:var(--brand);color:#fff;font-size:11px;padding:2px 6px;border-radius:0 0 6px 6px}
 @media (max-width:700px){.camf{grid-template-columns:1fr}}
-/* captions and the heading always sit over the cam, as they do in the clip */
-.tp9-cap,.tp9-hook{z-index:2}.tp9 .tp9-guide{z-index:3}
+/* captions and the heading always sit over the cam and 4:5 Split Bar separator, as they do in the clip */
+.tp9-cap,.tp9-hook{z-index:4}.tp9 .tp9-guide,.tp9 .tp9-guide-v{z-index:5}
 .tp9-cam.real{background:transparent;border:0}
 .tp9-cam.real video,.tp9-cam.real img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tp9-cam.real b{position:absolute;left:1.6cqw;top:1.6cqw;background:var(--brand);color:#fff;padding:.9cqw 1.6cqw;border-radius:1cqw;font-size:2.8cqw}
@@ -2158,6 +2159,23 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tp9-cap.neon .tp9-line.l-neon span[data-i]{color:rgb(var(--nc,124,255,43));text-shadow:0 0 calc(var(--nz,1)*var(--ng,1)*.74cqw) rgba(var(--nc,124,255,43),var(--nop3,.84)),0 0 calc(var(--nz,1)*var(--ng,1)*2.68cqw) rgba(var(--nc,124,255,43),var(--nop2,.54)),0 calc(var(--nz,1)*.19cqw) calc(var(--nz,1)*.32cqw) rgba(0,0,0,.92),0 calc(var(--nz,1)*.46cqw) calc(var(--nz,1)*1.48cqw) rgba(0,0,0,.85)}
 .tp9-cap.neon.hue-css .tp9-line.l-neon span[data-i]{animation:tpNeonHue 1.5s linear infinite alternate}
 @keyframes tpNeonHue{0%{color:#C8FF00;text-shadow:0 0 calc(var(--nz,1)*var(--ng,1)*.74cqw) rgba(200,255,0,var(--nop3,.84)),0 0 calc(var(--nz,1)*var(--ng,1)*2.68cqw) rgba(200,255,0,var(--nop2,.54)),0 calc(var(--nz,1)*.19cqw) calc(var(--nz,1)*.32cqw) rgba(0,0,0,.92),0 calc(var(--nz,1)*.46cqw) calc(var(--nz,1)*1.48cqw) rgba(0,0,0,.85)}33%{color:#4BFF4B;text-shadow:0 0 calc(var(--nz,1)*var(--ng,1)*.74cqw) rgba(75,255,75,var(--nop3,.84)),0 0 calc(var(--nz,1)*var(--ng,1)*2.68cqw) rgba(75,255,75,var(--nop2,.54)),0 calc(var(--nz,1)*.19cqw) calc(var(--nz,1)*.32cqw) rgba(0,0,0,.92),0 calc(var(--nz,1)*.46cqw) calc(var(--nz,1)*1.48cqw) rgba(0,0,0,.85)}66%{color:#20FFD0;text-shadow:0 0 calc(var(--nz,1)*var(--ng,1)*.74cqw) rgba(32,255,208,var(--nop3,.84)),0 0 calc(var(--nz,1)*var(--ng,1)*2.68cqw) rgba(32,255,208,var(--nop2,.54)),0 calc(var(--nz,1)*.19cqw) calc(var(--nz,1)*.32cqw) rgba(0,0,0,.92),0 calc(var(--nz,1)*.46cqw) calc(var(--nz,1)*1.48cqw) rgba(0,0,0,.85)}100%{color:#1CF0FF;text-shadow:0 0 calc(var(--nz,1)*var(--ng,1)*.74cqw) rgba(28,240,255,var(--nop3,.84)),0 0 calc(var(--nz,1)*var(--ng,1)*2.68cqw) rgba(28,240,255,var(--nop2,.54)),0 calc(var(--nz,1)*.19cqw) calc(var(--nz,1)*.32cqw) rgba(0,0,0,.92),0 calc(var(--nz,1)*.46cqw) calc(var(--nz,1)*1.48cqw) rgba(0,0,0,.85)}}
+/* Cinematic Glow (AE Deep Glow + Word-Wave) multi-layer preview */
+.tp9-cap.cg{left:50%;right:auto;width:max-content;transform:translate(-50%,-50%);-webkit-text-stroke:0 !important;text-shadow:none !important;line-height:var(--cg-lh,1.3);letter-spacing:var(--cg-fsp,.556cqw);white-space:normal}
+.tp9-cap.cg.drag{cursor:move}
+.tp9-guide-v{position:absolute;top:0;bottom:0;border-left:1px dashed var(--brand);pointer-events:none}
+.tp9-cap.cg .cg-line{display:block;white-space:nowrap;text-align:center}
+.tp9-cap.cg.cg-italic .cg-line{transform:skewX(-9deg)}
+.tp9-cap.cg .cg-w{display:inline-block;position:relative;vertical-align:baseline;transform-origin:50% 55%;will-change:transform}
+.tp9-cap.cg .cg-s,.tp9-cap.cg .cg-o,.tp9-cap.cg .cg-i{position:absolute;inset:0;pointer-events:none;user-select:none;will-change:opacity}
+.tp9-cap.cg .cg-s{color:var(--shc,#000);filter:blur(var(--shb,1.667cqw));transform:translate(var(--shx,0cqw),var(--shy,0cqw))}
+.tp9-cap.cg .cg-o{color:var(--gc,#FFF);filter:blur(var(--or,2.778cqw))}
+.tp9-cap.cg .cg-i{color:var(--gc,#FFF);filter:blur(var(--ir,.556cqw))}
+.tp9-cap.cg .cg-c{position:relative;display:inline-block;color:var(--cc,#FFF);-webkit-text-stroke:var(--ob,0cqw) var(--oc,#000);paint-order:stroke fill;will-change:opacity,filter}
+.cg-input{width:100%;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);font-size:13px;margin:4px 0 8px}
+.cg-input:focus{border-color:var(--brand);outline:none}
+.cg-sub{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.cg-rng-b{width:60px !important}
+.cg-pos-b{width:96px !important;white-space:nowrap}
 /* lighter previews; the picker's filter; the preview video list; boxes drawn on the video */
 .tp9-fill{background-size:cover;background-position:center}
 .tp9-fill img{display:none}
@@ -2214,6 +2232,7 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tpe-ai{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .tp9.cps{aspect-ratio:1;border-radius:8px;background-size:cover;background-position:center}
 .tp9.cps .tp9-cap{left:4%;right:4%}
+.tp9.cps .tp9-cap.cg{left:50%;right:auto}
 /* schedule cards, compact: time and status across the top, then the picture beside the title and where it goes */
 .sch-card.sch-card{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:3px;padding:5px;border:1px solid var(--line-2);border-radius:9px;background:#fff}
 .sch-card.sch-card:hover{border-color:#CDBFB5}
@@ -5544,10 +5563,497 @@ function neonSplit(words, twoTone) {
   }
   return [{words: words.slice(0, bestCut), offset: 0, neon: false}, {words: words.slice(bestCut), offset: bestCut, neon: true}];
 }
+// ---- Cinematic Glow (AE Deep Glow + Word-Wave) JS twin of studio/cinematic_glow.py
+const CG_DEFAULT_FONT = "Poppins ExtraBold";
+const CG_MAX_W = 780;
+const CG_GLOW_SWATCHES = ["FFFFFF", "DFF0FF", "FFE29A", "38BDF8", "FF4D6D", "C084FC"];
+const CG_SHADOW_SWATCHES = ["000000", "0B1020", "1C1917"];
+const CG_KW_SWATCHES = ["22C55E", "4ADE80", "FACC15", "38BDF8", "FF4D6D", "F59E0B", "C084FC"];
+const CG_CORE_SWATCHES = ["FFFFFF", "F8FAFC", "FFE29A", "DFF0FF", "FDE68A", "E2E8F0"];
+const CG_EXIT_STYLES = ["ghost_wave", "simultaneous", "reverse_wave", "center_out", "hard_cut"];
+const CG_EASINGS = ["ease_in_out", "ease_out", "linear"];
+const CG_KW_MODES = ["auto", "custom", "auto_custom"];
+const CG_KW_DENSITIES = ["low", "medium", "high"];
+const CG_KW_GLOW_MODES = ["main", "custom"];
+const CG_LINE_COUNTS = ["1", "2", "3", "auto"];
+const CG_SPLIT_STYLES = ["pyramid", "balanced", "pause", "width"];
+const CG_ITALIC_MODES = ["upright", "italic", "auto"];
+
+const CG_STOP_WORDS = new Set([
+  "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "am",
+  "to", "of", "in", "on", "at", "by", "for", "with", "about", "as", "into",
+  "from", "up", "down", "out", "over", "under", "we", "you", "i", "it", "he",
+  "she", "they", "me", "him", "her", "us", "them", "my", "your", "his", "our",
+  "their", "its", "this", "that", "these", "those", "ok", "okay", "guys", "guy",
+  "bro", "man", "like", "so", "and", "but", "or", "nor", "if", "then", "than",
+  "just", "very", "really", "actually", "literally", "basically", "well", "yeah",
+  "yes", "no", "not", "dont", "don't", "cant", "can't", "wont", "won't", "do",
+  "does", "did", "have", "has", "had", "will", "would", "could", "should", "can",
+  "may", "might", "gonna", "wanna", "gotta", "there", "here", "where", "when",
+  "what", "who", "how", "why", "which", "all", "some", "any", "more", "most",
+  "much", "many", "too", "also", "now", "still", "even", "only", "back", "get",
+  "got", "go", "going", "went", "make", "made", "take", "took", "come", "came",
+  "say", "said", "know", "think", "see", "look", "want", "one", "two", "im",
+  "i'm", "ive", "i've", "youre", "you're", "its", "it's", "thats", "that's",
+  "we're", "they're", "he's", "she's", "wasn't", "didn't", "isn't", "aren't",
+  // Hinglish / Romanized Hindi common fillers (exact parity with studio/cinematic_glow.py)
+  "hai", "hain", "ho", "tha", "thi", "ye", "yeh", "woh", "wo", "ki", "ka",
+  "ke", "ko", "se", "me", "mein", "par", "pe", "toh", "na", "ab", "aur",
+  "bhi", "yaar", "bhai", "le", "kya", "hum", "tum", "aap", "jo", "jab",
+  "tab", "agar", "phir", "fir", "bas", "ek",
+]);
+const CG_ANIM_ALIASES = new Set([
+  "cinematic_glow", "cinematic-glow", "cinematicglow", "cinematic glow",
+  "glow_wave", "glow-wave", "glowwave", "glow wave",
+]);
+function cgNormAnim(cap) {
+  if (!cap || typeof cap !== "object") return "pop";
+  const raw = String(cap.anim ?? "").trim(), low = raw.toLowerCase();
+  if (CG_ANIM_ALIASES.has(low)) return "cinematic_glow";
+  if (!raw && (cap.cinematicGlow && typeof cap.cinematicGlow === "object" || cap.cinematic_glow && typeof cap.cinematic_glow === "object")) {
+    return "cinematic_glow";
+  }
+  return raw || "pop";
+}
+function cgHydrateCap(cap) {
+  if (!cap || typeof cap !== "object") return cap;
+  const anim = cgNormAnim(cap);
+  cap.anim = anim;
+  if (anim === "cinematic_glow") {
+    const rawCg = (cap.cinematicGlow && typeof cap.cinematicGlow === "object") ? cap.cinematicGlow
+      : (cap.cinematic_glow && typeof cap.cinematic_glow === "object") ? cap.cinematic_glow : null;
+    cap.cinematicGlow = cleanCinematicGlowConfig(rawCg);
+    delete cap.cinematic_glow;
+    cap.per = cap.cinematicGlow.maxWords;
+    cap.outline = Math.round(cap.cinematicGlow.outline);
+    const rx = cap.x ?? cap.posX ?? cap.pos_x;
+    const ry = cap.y ?? cap.posY ?? cap.pos_y;
+    cap.x = rx != null && Number.isFinite(Number(rx)) ? Math.max(0, Math.min(100, Math.round(Number(rx) * 10) / 10)) : 50;
+    if (ry != null && Number.isFinite(Number(ry))) cap.y = Math.max(0, Math.min(100, Math.round(Number(ry) * 10) / 10));
+  }
+  return cap;
+}
+const CG_PUNCH_WORDS = new Set([
+  "never", "always", "everything", "nothing", "impossible", "insane", "crazy",
+  "secret", "truth", "power", "future", "world", "history", "legend", "moment",
+  "dream", "million", "billion", "thousand", "zero", "first", "final", "last",
+  "forever", "destroyed", "built", "changed", "saved", "won", "win", "winning",
+  "lost", "broke", "broken", "unstoppable", "electric", "cinematic", "silence",
+  "lights", "light", "fire", "storm", "gold", "champion", "clutch", "record",
+  "shocked", "believe", "stop", "watch", "remember", "freedom", "legacy",
+  "empire", "money", "fear", "focus", "discipline", "victory", "miracle",
+  "perfect", "real", "alive", "alone", "changed", "happened", "matters",
+]);
+const CG_CLAUSE_WORDS = new Set([
+  "and", "but", "or", "so", "because", "that", "when", "while", "if", "then",
+  "until", "before", "after", "where", "which", "who", "yet", "though",
+]);
+
+// Realistic multi-word sample phrases (up to 10 words, sliced to maxWords) with natural timing pauses & clauses
+const CG_SAMPLE_PHRASES = [
+  [
+    {w: "we", s: 0.00, e: 0.22}, {w: "never", s: 0.24, e: 0.56},
+    {w: "thought", s: 0.72, e: 1.02}, {w: "we'd", s: 1.04, e: 1.24},
+    {w: "win", s: 1.26, e: 1.56}, {w: "everything,", s: 1.58, e: 2.02},
+    {w: "now", s: 2.18, e: 2.40}, {w: "watch", s: 2.42, e: 2.74},
+    {w: "history", s: 2.76, e: 3.16}, {w: "begin!", s: 3.18, e: 3.60},
+  ],
+  [
+    {w: "the", s: 0.00, e: 0.18}, {w: "entire", s: 0.20, e: 0.54},
+    {w: "world", s: 0.56, e: 0.88}, {w: "stopped", s: 1.04, e: 1.40},
+    {w: "for", s: 1.42, e: 1.60}, {w: "gold,", s: 1.62, e: 2.04},
+    {w: "every", s: 2.20, e: 2.50}, {w: "single", s: 2.52, e: 2.86},
+    {w: "dream", s: 2.88, e: 3.22}, {w: "alive!", s: 3.24, e: 3.64},
+  ],
+  [
+    {w: "one", s: 0.00, e: 0.22}, {w: "clutch", s: 0.24, e: 0.58},
+    {w: "moment", s: 0.74, e: 1.12}, {w: "changed", s: 1.14, e: 1.54},
+    {w: "their", s: 1.56, e: 1.78}, {w: "legacy,", s: 1.80, e: 2.22},
+    {w: "zero", s: 2.38, e: 2.68}, {w: "fear", s: 2.70, e: 3.00},
+    {w: "left", s: 3.02, e: 3.28}, {w: "today!", s: 3.30, e: 3.68},
+  ],
+];
+
+function defaultCinematicGlowConfig() {
+  return {
+    glowColor: "FFFFFF", glowIntensity: 100, glowOpacity: 100,
+    innerGlowIntensity: 72, innerGlowRadius: 6, outerBloomIntensity: 38, outerBloomRadius: 30, glowThreshold: 60,
+    shadowColor: "000000", shadowOpacity: 52, shadowBlur: 18, shadowDistance: 0, shadowAngle: 90,
+    appearMs: 160, disappearMs: 420, exitStyle: "ghost_wave", waveOverlap: 55, easing: "ease_in_out",
+    microBlur: 2.5, verticalDrift: 0, breathingScale: true, breathingStrength: 2,
+    keywordHighlight: false, keywordMode: "auto", keywordDensity: "medium", customKeywords: "",
+    keywordColor: "22C55E", keywordMatchGlow: true, keywordGlowMode: "main", keywordGlowColor: "22C55E",
+    keywordGlowBoost: 100, keywordScaleBoost: 100,
+    lineCount: "2", lineSplitStyle: "pyramid", lineHeight: 1.3, maxWords: 6,
+    coreOpacity: 100, letterSpacing: 6, italicMode: "upright", outline: 0, outlineColor: "000000",
+  };
+}
+function defaultCinematicGlowCap() {
+  return {
+    anim: "cinematic_glow", font: CG_DEFAULT_FONT, color: "FFFFFF", hi: "FFFFFF", key: "22C55E",
+    outline: 0, shadow: false, size: 62, per: 6, upper: true, pop: 100, bg: false, bgc: "000000", x: 50, y: 50,
+    hue_shift: false, two_tone: false, glow: 65, italic: false, wipe: false,
+    cinematicGlow: defaultCinematicGlowConfig(),
+  };
+}
+function cleanCinematicGlowConfig(raw) {
+  const b = defaultCinematicGlowConfig();
+  if (!raw || typeof raw !== "object") return b;
+  const pick = (c, s, d) => raw[c] !== undefined && raw[c] !== null ? raw[c] : (raw[s] !== undefined && raw[s] !== null ? raw[s] : d);
+  const hex = (v, d) => { const s = String(v || "").trim().replace(/^#/, "").toUpperCase(); return /^[0-9A-F]{6}$/.test(s) ? s : d; };
+  const num = (v, lo, hi, d, dec = 0) => { const n = Number(v); if (!Number.isFinite(n)) return d; const c = Math.max(lo, Math.min(hi, n)); const m = 10 ** dec; return Math.round(c * m) / m; };
+  const en = (v, valid, d) => valid.includes(String(v ?? "")) ? String(v) : d;
+  return {
+    glowColor: hex(pick("glowColor", "glow_color"), b.glowColor),
+    glowIntensity: num(pick("glowIntensity", "glow_intensity"), 0, 200, b.glowIntensity, 0),
+    glowOpacity: num(pick("glowOpacity", "glow_opacity"), 0, 100, b.glowOpacity, 0),
+    innerGlowIntensity: num(pick("innerGlowIntensity", "inner_glow_intensity"), 0, 100, b.innerGlowIntensity, 0),
+    innerGlowRadius: num(pick("innerGlowRadius", "inner_glow_radius"), 0, 25, b.innerGlowRadius, 1),
+    outerBloomIntensity: num(pick("outerBloomIntensity", "outer_bloom_intensity"), 0, 100, b.outerBloomIntensity, 0),
+    outerBloomRadius: num(pick("outerBloomRadius", "outer_bloom_radius"), 0, 65, b.outerBloomRadius, 1),
+    glowThreshold: num(pick("glowThreshold", "glow_threshold"), 0, 85, b.glowThreshold, 0),
+    shadowColor: hex(pick("shadowColor", "shadow_color"), b.shadowColor),
+    shadowOpacity: num(pick("shadowOpacity", "shadow_opacity"), 0, 100, b.shadowOpacity, 0),
+    shadowBlur: num(pick("shadowBlur", "shadow_blur"), 0, 45, b.shadowBlur, 1),
+    shadowDistance: num(pick("shadowDistance", "shadow_distance"), 0, 30, b.shadowDistance, 1),
+    shadowAngle: num(pick("shadowAngle", "shadow_angle"), 0, 360, b.shadowAngle, 0),
+    appearMs: num(pick("appearMs", "appear_ms"), 40, 600, b.appearMs, 0),
+    disappearMs: num(pick("disappearMs", "disappear_ms"), 80, 1000, b.disappearMs, 0),
+    exitStyle: en(pick("exitStyle", "exit_style"), CG_EXIT_STYLES, b.exitStyle),
+    waveOverlap: num(pick("waveOverlap", "wave_overlap"), 0, 100, b.waveOverlap, 0),
+    easing: en(raw.easing, CG_EASINGS, b.easing),
+    microBlur: num(pick("microBlur", "micro_blur"), 0, 10, b.microBlur, 1),
+    verticalDrift: num(pick("verticalDrift", "vertical_drift"), -20, 20, b.verticalDrift, 0),
+    breathingScale: !!pick("breathingScale", "breathing_scale", b.breathingScale),
+    breathingStrength: num(pick("breathingStrength", "breathing_strength"), 0, 6, b.breathingStrength, 1),
+    keywordHighlight: !!pick("keywordHighlight", "keyword_highlight", b.keywordHighlight),
+    keywordMode: en(pick("keywordMode", "keyword_mode"), CG_KW_MODES, b.keywordMode),
+    keywordDensity: en(pick("keywordDensity", "keyword_density"), CG_KW_DENSITIES, b.keywordDensity),
+    customKeywords: String(pick("customKeywords", "custom_keywords", b.customKeywords)).replace(/[\x00-\x1f\x7f{}\\]+/g, " ").slice(0, 500),
+    keywordColor: hex(pick("keywordColor", "keyword_color"), b.keywordColor),
+    keywordMatchGlow: !!pick("keywordMatchGlow", "keyword_match_glow", b.keywordMatchGlow),
+    keywordGlowMode: en(pick("keywordGlowMode", "keyword_glow_mode"), CG_KW_GLOW_MODES, b.keywordGlowMode),
+    keywordGlowColor: hex(pick("keywordGlowColor", "keyword_glow_color"), b.keywordGlowColor),
+    keywordGlowBoost: num(pick("keywordGlowBoost", "keyword_glow_boost"), 0, 150, b.keywordGlowBoost, 0),
+    keywordScaleBoost: num(pick("keywordScaleBoost", "keyword_scale_boost"), 100, 115, b.keywordScaleBoost, 0),
+    lineCount: en(String(pick("lineCount", "line_count", b.lineCount)), CG_LINE_COUNTS, b.lineCount),
+    lineSplitStyle: en(pick("lineSplitStyle", "line_split_style"), CG_SPLIT_STYLES, b.lineSplitStyle),
+    lineHeight: num(pick("lineHeight", "line_height"), 1.0, 1.8, b.lineHeight, 2),
+    maxWords: num(pick("maxWords", "max_words"), 2, 10, b.maxWords, 0),
+    coreOpacity: num(pick("coreOpacity", "core_opacity"), 50, 100, b.coreOpacity, 0),
+    letterSpacing: num(pick("letterSpacing", "letter_spacing"), 0, 24, b.letterSpacing, 1),
+    italicMode: en(pick("italicMode", "italic_mode"), CG_ITALIC_MODES, b.italicMode),
+    outline: num(raw.outline, 0, 6, b.outline, 1),
+    outlineColor: hex(pick("outlineColor", "outline_color"), b.outlineColor),
+  };
+}
+const cgNormToken = w => String(w || "").toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
+function cgParseCustomKeywords(rawText) {
+  return String(rawText || "").split(/[,;\n]+/).map(part => part.trim().split(/\s+/).map(cgNormToken).filter(Boolean)).filter(a => a.length > 0);
+}
+function cgSelectKeywords(words, cfg, strongSet = null) {
+  const out = new Set();
+  if (!cfg.keywordHighlight || !words.length) return out;
+  const strong = strongSet instanceof Set ? strongSet : new Set(strongSet || []);
+  const mode = cfg.keywordMode || "auto", density = cfg.keywordDensity || "medium", n = words.length;
+  const rawTexts = words.map(w => typeof w === "object" ? w.w : String(w));
+  const normWords = rawTexts.map(cgNormToken);
+  if (mode === "custom" || mode === "auto_custom") {
+    for (const ptoks of cgParseCustomKeywords(cfg.customKeywords)) {
+      const plen = ptoks.length;
+      if (!plen || plen > n) continue;
+      for (let i = 0; i <= n - plen; i++) {
+        let ok = true;
+        for (let k = 0; k < plen; k++) if (normWords[i + k] !== ptoks[k]) { ok = false; break; }
+        if (ok) for (let k = i; k < i + plen; k++) out.add(k);
+      }
+    }
+  }
+  if (mode === "auto" || mode === "auto_custom") {
+    const durs = words.map(w => (typeof w === "object" && w.s != null && w.e != null) ? Math.max(0.05, w.e - w.s) : 0.3);
+    const avgDur = durs.reduce((a, b) => a + b, 0) / Math.max(1, durs.length);
+    const scores = rawTexts.map((rawT, i) => {
+      const tok = normWords[i];
+      if (!tok || CG_STOP_WORDS.has(tok)) return 0;
+      let sc = 0;
+      const keyClean = tok.replace(/[^a-z0-9']/g, "");
+      if (strong.has(keyClean) || strong.has(tok)) sc += 120;
+      if (/[\d$%]/.test(rawT)) sc += 65;
+      if (/[!?]$/.test(rawT.trim())) sc += 45;
+      if (CG_PUNCH_WORDS.has(tok)) sc += 42;
+      else if (tok.length >= 7) sc += 34;
+      else if (tok.length >= 5) sc += 22;
+      else if (tok.length >= 4) sc += 12;
+      else sc += 6;
+      if (n >= 3 && i >= Math.floor(n / 2)) sc += 12;
+      if (avgDur > 0 && durs[i] >= avgDur * 1.25) sc += 15;
+      return sc;
+    });
+    const ranked = Array.from({length: n}, (_, i) => i).filter(i => scores[i] > 0).sort((a, b) => (scores[b] - scores[a]) || (b - a));
+    if (ranked.length) {
+      if (density === "low") out.add(ranked[0]);
+      else if (density === "medium") {
+        const best = ranked[0]; out.add(best);
+        if (n >= 4) {
+          const adj = [best + 1, best - 1].filter(j => j >= 0 && j < n && scores[j] >= 22);
+          if (adj.length) { adj.sort((a, b) => scores[b] - scores[a]); out.add(adj[0]); }
+          else if (ranked.length >= 2 && scores[ranked[1]] >= 28) out.add(ranked[1]);
+        }
+      } else {
+        const target = Math.max(2, Math.min(4, Math.round(n * 0.45)));
+        const picked = [];
+        for (const idx of ranked) {
+          if (picked.length >= target) break;
+          if (!picked.includes(idx)) picked.push(idx);
+          if (picked.length < target) {
+            for (const nb of [idx + 1, idx - 1]) {
+              if (nb >= 0 && nb < n && !picked.includes(nb) && scores[nb] >= 20) { picked.push(nb); break; }
+            }
+          }
+        }
+        picked.slice(0, target).forEach(i => out.add(i));
+      }
+    } else if (!out.size && n >= 2) {
+      let bestIdx = n - 1, bestLen = -1;
+      for (let i = 0; i < n; i++) {
+        const l = (normWords[i] || rawTexts[i].trim()).length;
+        if (l > bestLen || (l === bestLen && i > bestIdx)) { bestLen = l; bestIdx = i; }
+      }
+      out.add(bestIdx);
+    }
+  }
+  return out;
+}
+function cgShouldAutoItalic(words) {
+  return words.some(w => { const t = typeof w === "object" ? w.w : String(w); return /[!?]/.test(t); });
+}
+let _cgMeasureCtx = null;
+function cgMeasureWord(text, fontName, emPx, fspPx) {
+  try {
+    if (!_cgMeasureCtx) _cgMeasureCtx = document.createElement("canvas").getContext("2d");
+    _cgMeasureCtx.font = `800 ${emPx}px 'pcf ${fontName}', sans-serif`;
+    const base = _cgMeasureCtx.measureText(text).width;
+    return base + (text.length > 1 ? fspPx * (text.length - 1) : 0);
+  } catch {
+    return text.length * emPx * 0.62 + Math.max(0, text.length - 1) * fspPx;
+  }
+}
+function cgLineW(widths, spaceW, s, e) {
+  let sum = 0; for (let i = s; i < e; i++) sum += widths[i];
+  return sum + spaceW * Math.max(0, e - s - 1);
+}
+function cgSplitLines(words, widths, spaceW, maxW, lineCount = "2", splitStyle = "pyramid") {
+  const n = widths.length;
+  if (!n) return [];
+  if (n === 1) return [[0]];
+  const totalW = cgLineW(widths, spaceW, 0, n);
+  if (lineCount === "1") return [Array.from({length: n}, (_, i) => i)];
+  if (splitStyle === "width") {
+    const lines = []; let cur = [0], curW = widths[0];
+    for (let i = 1; i < n; i++) {
+      if (curW + spaceW + widths[i] > maxW && cur.length) { lines.push(cur); cur = [i]; curW = widths[i]; }
+      else { cur.push(i); curW += spaceW + widths[i]; }
+    }
+    if (cur.length) lines.push(cur);
+    return lines;
+  }
+  let k = 1;
+  if (lineCount === "2") k = (n >= 3 || totalW > maxW) ? 2 : 1;
+  else if (lineCount === "3") k = n >= 5 ? 3 : (n >= 3 || totalW > maxW) ? 2 : 1;
+  else {
+    if (totalW <= maxW && n <= 3) k = 1;
+    else if ((n >= 7 || totalW > maxW * 1.85) && n >= 5) k = 3;
+    else if (n >= 4 || totalW > maxW) k = 2;
+  }
+  if (k === 1) return [Array.from({length: n}, (_, i) => i)];
+  const bScores = new Array(n).fill(0);
+  for (let c = 1; c < n; c++) {
+    const pw = words[c - 1], cw = words[c];
+    let s = 0;
+    if (typeof pw === "object" && typeof cw === "object" && pw.e != null && cw.s != null) {
+      s += Math.min(Math.max(0, cw.s - pw.e), 1.0) * 600;
+    }
+    const ptxt = String(typeof pw === "object" ? pw.w : pw).trim();
+    const ctxt = cgNormToken(typeof cw === "object" ? cw.w : cw);
+    if (/[.?!]$/.test(ptxt)) s += 340;
+    else if (/[,;:—-]$/.test(ptxt)) s += 260;
+    if (CG_CLAUSE_WORDS.has(ctxt)) s += 140;
+    bScores[c] = s;
+  }
+  const punctBonus = cut => /[.?!,;:—]$/.test(String(typeof words[cut - 1] === "object" ? words[cut - 1].w : words[cut - 1]).trim()) ? 80 : 0;
+  if (k === 2) {
+    let bestCost = Infinity, bestCut = 1;
+    for (let c = 1; c < n; c++) {
+      const w1 = cgLineW(widths, spaceW, 0, c), w2 = cgLineW(widths, spaceW, c, n);
+      const over = (Math.max(0, w1 - maxW) + Math.max(0, w2 - maxW)) * 10;
+      let cost;
+      if (splitStyle === "pyramid") {
+        const tot = Math.max(1, w1 + w2), inv = w1 > w2 * 1.02 ? 500 : 0;
+        cost = over + Math.abs(w1 / tot - 0.38) * 1000 + Math.abs(c / n - 0.38) * 350 + inv - punctBonus(c);
+      } else if (splitStyle === "pause") {
+        cost = over + Math.max(w1, w2) + Math.abs(w1 - w2) * 0.35 - bScores[c];
+      } else {
+        cost = over + Math.max(w1, w2) + Math.abs(w1 - w2) * 0.35;
+      }
+      if (cost < bestCost) { bestCost = cost; bestCut = c; }
+    }
+    return [Array.from({length: bestCut}, (_, i) => i), Array.from({length: n - bestCut}, (_, i) => bestCut + i)];
+  }
+  let bestCost = Infinity, bestC1 = 1, bestC2 = 2;
+  for (let c1 = 1; c1 < n - 1; c1++) {
+    const w1 = cgLineW(widths, spaceW, 0, c1);
+    for (let c2 = c1 + 1; c2 < n; c2++) {
+      const w2 = cgLineW(widths, spaceW, c1, c2), w3 = cgLineW(widths, spaceW, c2, n);
+      const over = (Math.max(0, w1 - maxW) + Math.max(0, w2 - maxW) + Math.max(0, w3 - maxW)) * 10;
+      let cost;
+      if (splitStyle === "pyramid") {
+        const tot = Math.max(1, w1 + w2 + w3);
+        const inv = (w1 > w2 * 1.05 ? 350 : 0) + (w2 > w3 * 1.05 ? 350 : 0);
+        cost = over + (Math.abs(w1 / tot - 0.24) + Math.abs(w2 / tot - 0.33) + Math.abs(w3 / tot - 0.43)) * 900
+          + (Math.abs(c1 / n - 0.24) + Math.abs((c2 - c1) / n - 0.33) + Math.abs((n - c2) / n - 0.43)) * 300
+          + inv - punctBonus(c1) - punctBonus(c2);
+      } else if (splitStyle === "pause") {
+        const mx = Math.max(w1, w2, w3), mn = Math.min(w1, w2, w3);
+        cost = over + mx + (mx - mn) * 0.35 - bScores[c1] - bScores[c2];
+      } else {
+        const mx = Math.max(w1, w2, w3), mn = Math.min(w1, w2, w3);
+        cost = over + mx + (mx - mn) * 0.35;
+      }
+      if (cost < bestCost) { bestCost = cost; bestC1 = c1; bestC2 = c2; }
+    }
+  }
+  return [
+    Array.from({length: bestC1}, (_, i) => i),
+    Array.from({length: bestC2 - bestC1}, (_, i) => bestC1 + i),
+    Array.from({length: n - bestC2}, (_, i) => bestC2 + i),
+  ];
+}
+function cgShadowOffset(dist, angleDeg) {
+  const d = Math.max(0, Number(dist) || 0);
+  if (d <= 0.001) return [0, 0];
+  const rad = (Number(angleDeg) || 0) * Math.PI / 180;
+  return [Math.round(d * Math.cos(rad) * 100) / 100, Math.round(d * Math.sin(rad) * 100) / 100];
+}
+function cgWordTimings(wordStartsMs, durMs, cfg) {
+  const n = wordStartsMs.length;
+  durMs = Math.max(100, Math.round(durMs));
+  if (!n) return [];
+  const appearCfg = cfg.appearMs || 160, disappearCfg = cfg.disappearMs || 420;
+  const exitStyle = cfg.exitStyle || "ghost_wave";
+  const overlap = Math.max(0, Math.min(1, (cfg.waveOverlap ?? 55) / 100));
+  const thresh = Math.max(0, Math.min(0.85, (cfg.glowThreshold ?? 60) / 100));
+  const extFrac = Math.max(0.15, Math.min(1, 1 - thresh * (0.55 / 0.60)));
+  const appears = wordStartsMs.map(rs => {
+    const a0 = Math.max(0, Math.min(durMs - 40, Math.round(rs)));
+    const app = Math.max(20, Math.min(appearCfg, Math.floor((durMs - a0) / 2)));
+    let a1 = Math.min(durMs - 10, a0 + app);
+    if (a1 <= a0) a1 = Math.min(durMs, a0 + 10);
+    return [a0, a1];
+  });
+  if (exitStyle === "hard_cut") {
+    return appears.map(([a0, a1]) => {
+      const ga0 = Math.min(a1 - 1, a0 + Math.round((a1 - a0) * thresh));
+      return {a0, a1, ga0, ga1: Math.max(ga0 + 1, a1), d0: durMs, d1: durMs, gd0: durMs, gd1: durMs, hasExit: false};
+    });
+  }
+  const maxSweep = Math.max(40, durMs - appears[0][1]);
+  const sweepMs = Math.max(40, Math.min(disappearCfg, maxSweep));
+  const sweepStart = Math.max(0, durMs - sweepMs);
+  let wordExitMs = sweepMs;
+  if (n > 1 && exitStyle !== "simultaneous") {
+    wordExitMs = Math.max(35, Math.min(sweepMs, sweepMs / Math.max(1, n - (n - 1) * overlap)));
+  }
+  const mid = (n - 1) / 2;
+  return appears.map(([a0, a1], idx) => {
+    let rank = 0;
+    if (n > 1 && exitStyle !== "simultaneous") {
+      if (exitStyle === "reverse_wave") rank = (n - 1 - idx) / (n - 1);
+      else if (exitStyle === "center_out") rank = Math.min(1, Math.abs(idx - mid) / Math.max(0.5, mid));
+      else rank = idx / (n - 1);
+    }
+    const rawD0 = sweepStart + rank * Math.max(0, sweepMs - wordExitMs);
+    let d0 = Math.max(a1, Math.round(rawD0)), d1 = Math.min(durMs, Math.round(rawD0 + wordExitMs));
+    let hasExit = d1 > d0 + 5;
+    if (!hasExit) {
+      if (durMs - a1 >= 25) { d0 = a1; d1 = durMs; hasExit = true; }
+      else { d0 = durMs; d1 = durMs; }
+    }
+    const ga0 = Math.min(a1 - 1, a0 + Math.round((a1 - a0) * thresh)), ga1 = Math.max(ga0 + 1, a1);
+    const gd0 = d0, gd1 = hasExit ? Math.min(d1, Math.max(gd0 + 1, d0 + Math.round((d1 - d0) * extFrac))) : d1;
+    return {a0, a1, ga0, ga1, d0, d1, gd0, gd1, hasExit};
+  });
+}
+function cgEase(t, mode) {
+  const x = Math.max(0, Math.min(1, t));
+  if (mode === "linear") return x;
+  if (mode === "ease_out") return 1 - (1 - x) * (1 - x);
+  return x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
+}
+function cgPhraseData(c, gi, mini = false) {
+  const cg = cleanCinematicGlowConfig(c.cinematicGlow || c.cinematic_glow);
+  const rawMax = Math.max(2, Math.min(10, cg.maxWords || c.per || 6));
+  const count = mini ? Math.min(cg.lineCount === "3" ? 6 : 4, rawMax) : rawMax;
+  const base = CG_SAMPLE_PHRASES[Math.abs(gi || 0) % CG_SAMPLE_PHRASES.length];
+  const words = base.slice(0, count);
+  const lastE = words[words.length - 1]?.e || 1.6;
+  const activeDurMs = Math.round((lastE + Math.max(0.45, cg.disappearMs / 1000)) * 1000);
+  const cycleDurMs = activeDurMs + (mini ? 80 : 280);
+  return {cg, words, activeDurMs, cycleDurMs};
+}
 function tplCap(look, o = {}) {
   if (look.cap.show === false) return "";
   const c = look.cap, g = tplGeo(look), outH = g.outH || 1920, capY = c.y != null ? c.y * outH / 100 : g.cap;
-  const z = look._zoom || 1, em = c.size * (S.tpl.em?.[c.font] || .72) * z, n = Math.max(1, Math.min(c.per, 5));
+  const z = look._zoom || 1;
+  const animKind = cgNormAnim(c);
+  if (animKind === "cinematic_glow") {
+    const gi = o.group != null ? o.group : 0;
+    const {cg, words} = cgPhraseData(c, gi, !!o.mini);
+    const texts = words.map(w => { const t = w.w.replace(/[.,;:]+$/, ""); return c.upper ? t.toUpperCase() : t; });
+    const kwSet = cgSelectKeywords(words, cg);
+    const isItalic = cg.italicMode === "italic" || (cg.italicMode === "auto" && cgShouldAutoItalic(words));
+    const emRatio = S.tpl.em?.[c.font] || .72;
+    let sz = Math.max(24, Number(c.size) || 62);
+    const baseSz = sz;
+    const maxW = CG_MAX_W - (isItalic ? 28 : 0);
+    const kwScale = (cg.keywordScaleBoost || 100) / 100;
+    const measureAll = s => {
+      const emNow = s * emRatio, fspNow = cg.letterSpacing * (s / Math.max(1, baseSz));
+      const spW = Math.max(4, emNow * 0.28 + fspNow * 1.15);
+      const ws = texts.map((t, i) => cgMeasureWord(t, c.font, emNow, fspNow) * (kwSet.has(i) && kwScale > 1 ? kwScale : 1));
+      return {ws, spW, fspNow, emNow};
+    };
+    let m = measureAll(sz);
+    const lines = cgSplitLines(words, m.ws, m.spW, maxW, cg.lineCount, cg.lineSplitStyle);
+    const widest = Math.max(0, ...lines.map(ln => ln.reduce((a, idx) => a + m.ws[idx], 0) + m.spW * Math.max(0, ln.length - 1)));
+    if (widest > maxW && widest > 0) {
+      sz = Math.max(24, Math.floor(sz * maxW / widest));
+      m = measureAll(sz);
+    }
+    const em = m.emNow * z, fsp = m.fspNow * z;
+    const [sdx, sdy] = cgShadowOffset(cg.shadowDistance * z, cg.shadowAngle);
+    const shOp = (cg.shadowOpacity / 100).toFixed(3);
+    const coreOp = (cg.coreOpacity / 100).toFixed(3);
+    const ob = cg.outline > 0 ? tplPx(cg.outline * 1.8 * z) : "0cqw";
+    const isStatic = o.group == null || !o.fromLoop;
+    const cls = ["tp9-cap cg", o.edit ? "drag" : "", isItalic ? "cg-italic" : ""].filter(Boolean).join(" ");
+    const vars = `--cg-lh:${cg.lineHeight};--cg-fsp:${tplPx(fsp)};--shc:#${cg.shadowColor};--shb:${tplPx(cg.shadowBlur * 0.72 * z)};--shx:${tplPx(sdx)};--shy:${tplPx(sdy)};--or:${tplPx(cg.outerBloomRadius * 0.72 * z)};--ir:${tplPx(cg.innerGlowRadius * 0.72 * z)};--ob:${ob};--oc:#${cg.outlineColor}`;
+    const inner = lines.map((ln, li) => `<span class="cg-line" data-ln="${li}">${ln.map(wi => {
+      const isKw = kwSet.has(wi);
+      const coreHex = isKw ? cg.keywordColor : (c.color || "FFFFFF");
+      const glowHex = isKw ? (cg.keywordMatchGlow ? cg.keywordColor : cg.keywordGlowMode === "custom" ? cg.keywordGlowColor : cg.glowColor) : cg.glowColor;
+      const master = (cg.glowIntensity / 100) * (cg.glowOpacity / 100) * (isKw ? cg.keywordGlowBoost / 100 : 1);
+      const oRaw = (cg.outerBloomIntensity / 100) * master, iRaw = (cg.innerGlowIntensity / 100) * master;
+      const oExtra = oRaw > 1 ? `text-shadow:0 0 ${tplPx(cg.outerBloomRadius * 0.65 * z)} rgba(${hexToRgbTuple(glowHex)},${Math.min(1, oRaw - 1).toFixed(2)})` : "";
+      const iExtra = iRaw > 1 ? `text-shadow:0 0 ${tplPx(cg.innerGlowRadius * 0.7 * z)} rgba(${hexToRgbTuple(glowHex)},${Math.min(1, iRaw - 1).toFixed(2)})` : "";
+      const initS = isStatic ? shOp : "0", initO = isStatic ? Math.min(1, oRaw).toFixed(3) : "0", initI = isStatic ? Math.min(1, iRaw).toFixed(3) : "0", initC = isStatic ? coreOp : "0";
+      const scStyle = isKw && kwScale > 1 ? `transform:scale(${kwScale.toFixed(3)});` : "";
+      const tEsc = esc(texts[wi]);
+      return `<span class="cg-w" data-i="${wi}"${isKw ? ' data-kw="1"' : ""} style="--cc:#${coreHex};--gc:#${glowHex};${scStyle}"><span class="cg-s" aria-hidden="true" style="opacity:${initS}">${tEsc}</span><span class="cg-o" aria-hidden="true" style="opacity:${initO};${oExtra}">${tEsc}</span><span class="cg-i" aria-hidden="true" style="opacity:${initI};${iExtra}">${tEsc}</span><span class="cg-c" style="opacity:${initC}">${tEsc}</span></span>`;
+    }).join(" ")}</span>`).join("");
+    const capX = c.x != null ? Math.max(0, Math.min(100, Number(c.x))) : 50;
+    return `<div class="${cls}" data-drag="cap" data-name="Captions" data-cg-z="${z.toFixed(3)}"${o.mini ? ' data-cg-m="1"' : ""}${o.group != null ? ` data-g="${o.group}"` : ""} style="left:${capX.toFixed(2)}%;top:${(capY / outH * 100).toFixed(2)}%;font-family:'pcf ${esc(c.font)}',sans-serif;font-size:${tplPx(em)};${vars}">${c.bg ? `<span class="cbg" style="background:#${c.bgc};padding:${tplPx(em * .16)} ${tplPx(em * .3)};border-radius:${tplPx(em * .24)}">${inner}</span>` : inner}</div>`;
+  }
+  const em = c.size * (S.tpl.em?.[c.font] || .72) * z, n = Math.max(1, Math.min(c.per, 5));
   const groups = Math.max(1, Math.floor(TPL_WORDS.length / n));
   let on = Math.min(1, n - 1), from = 0, gi = 0;
   if (o.group != null) { gi = o.group; from = o.group % groups * n; on = -1; }
@@ -5584,6 +6090,54 @@ const lerp = (a, b, x) => a + (b - a) * ease(x);
 function mixHex(a, b, x) {
   const p = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
   return A.map((v, i) => Math.round(v + (B[i] - v) * Math.max(0, Math.min(1, x))).toString(16).padStart(2, "0")).join("");
+}
+function tplAnimCg(cap, c, elapsedMs, gi) {
+  const mini = cap.dataset.cgM === "1", z = Number(cap.dataset.cgZ) || 1;
+  const {cg, words, activeDurMs} = cgPhraseData(c, gi, mini);
+  const timings = cgWordTimings(words.map(w => Math.round(w.s * 1000)), activeDurMs, cg);
+  const shMax = cg.shadowOpacity / 100, coreMax = cg.coreOpacity / 100;
+  const breathFactor = cg.breathingScale && cg.breathingStrength > 0 ? 1 + (cg.breathingStrength / 100) * Math.min(1, elapsedMs / Math.max(1, activeDurMs)) : 1;
+  cap.querySelectorAll(".cg-w").forEach(wEl => {
+    const j = Number(wEl.dataset.i), tm = timings[j];
+    if (!tm) return;
+    const isKw = wEl.dataset.kw === "1";
+    let coreP = 0, glowP = 0, driftY = 0;
+    if (elapsedMs >= tm.a0 && elapsedMs < tm.a1) {
+      coreP = cgEase((elapsedMs - tm.a0) / Math.max(1, tm.a1 - tm.a0), cg.easing);
+      driftY = (1 - coreP) * cg.verticalDrift;
+    } else if (elapsedMs >= tm.a1 && elapsedMs < tm.d0) {
+      coreP = 1;
+    } else if (tm.hasExit && elapsedMs >= tm.d0 && elapsedMs < tm.d1) {
+      coreP = 1 - cgEase((elapsedMs - tm.d0) / Math.max(1, tm.d1 - tm.d0), cg.easing);
+      driftY = -(1 - coreP) * cg.verticalDrift * 0.5;
+    } else if (!tm.hasExit && elapsedMs >= tm.a1 && elapsedMs <= activeDurMs) {
+      coreP = 1;
+    }
+    if (elapsedMs >= tm.ga0 && elapsedMs < tm.ga1) {
+      glowP = cgEase((elapsedMs - tm.ga0) / Math.max(1, tm.ga1 - tm.ga0), cg.easing);
+    } else if (elapsedMs >= tm.ga1 && elapsedMs < tm.gd0) {
+      glowP = 1;
+    } else if (tm.hasExit && elapsedMs >= tm.gd0 && elapsedMs < tm.gd1) {
+      glowP = 1 - cgEase((elapsedMs - tm.gd0) / Math.max(1, tm.gd1 - tm.gd0), cg.easing);
+    } else if (!tm.hasExit && elapsedMs >= tm.ga1 && elapsedMs <= activeDurMs) {
+      glowP = 1;
+    }
+    const master = (cg.glowIntensity / 100) * (cg.glowOpacity / 100) * (isKw ? cg.keywordGlowBoost / 100 : 1);
+    const oOp = Math.min(1, (cg.outerBloomIntensity / 100) * master) * glowP;
+    const iOp = Math.min(1, (cg.innerGlowIntensity / 100) * master) * glowP;
+    const sEl = wEl.children[0], oEl = wEl.children[1], iEl = wEl.children[2], cEl = wEl.children[3];
+    if (sEl) sEl.style.opacity = (shMax * coreP).toFixed(3);
+    if (oEl) oEl.style.opacity = oOp.toFixed(3);
+    if (iEl) iEl.style.opacity = iOp.toFixed(3);
+    if (cEl) {
+      cEl.style.opacity = (coreMax * coreP).toFixed(3);
+      const mb = cg.microBlur > 0 && coreP > 0 && coreP < 0.999 ? cg.microBlur * (1 - coreP) * z : 0;
+      cEl.style.filter = mb > 0.05 ? `blur(${tplPx(mb)})` : "";
+    }
+    const sc = (isKw ? cg.keywordScaleBoost / 100 : 1) * breathFactor;
+    wEl.style.transform = (Math.abs(driftY) > 0.05 || Math.abs(sc - 1) > 0.0005)
+      ? `translateY(${tplPx(driftY * z)}) scale(${sc.toFixed(4)})` : "";
+  });
 }
 function tplAnim(cap, c, within, n = 3) {
   const i = Math.floor(within), u = (within - i) * TPL_STEP, pop = (c.pop || 112) / 100;
@@ -5653,7 +6207,10 @@ function tplPrev(look, o = {}) {
     + ((h.outline ?? (h.bg === false ? 6 : 0)) ? `-webkit-text-stroke:${tplPx((h.outline ?? 6) * 2)} #000;paint-order:stroke fill;` : "-webkit-text-stroke:0;");
   const hook = h.show ? `<div class="tp9-hook${o.edit ? " drag" : ""}" data-drag="hook" data-name="Heading" style="${hst}">${o.mini ? "" : h.upper ? "HE ACTUALLY DID IT 😭" : "he actually did it 😭"}</div>` : "";
   if (o.play) S.tplPlay[o.play] = look;
-  const n = Math.max(1, Math.min(look.cap.per, 5)), group = o.play ? Math.floor(performance.now() / 1000 / TPL_STEP / n) : null;
+  const n = Math.max(1, Math.min(look.cap.per, 5));
+  const group = o.play ? (cgNormAnim(look.cap) === "cinematic_glow"
+    ? Math.floor(performance.now() / cgPhraseData(look.cap, 0, !!o.mini).cycleDurMs)
+    : Math.floor(performance.now() / 1000 / TPL_STEP / n)) : null;
 
   if (look.layout === "framed_split") {
     const geo = g.fs, cfg = geo.config, outW = geo.outW;
@@ -5671,7 +6228,7 @@ function tplPrev(look, o = {}) {
     const sepEl = `<div class="tp9-fs-sep" data-fs-el="sep" style="${fsSepStyleCss(geo.separator, outW, outH)}"></div>`;
     const handle = o.edit ? `<div class="tp9-fs-handle" data-fs-drag="split" title="Drag to adjust split ratio" style="top:${(geo.separator.seamY / outH * 100).toFixed(3)}%"></div>` : "";
     const arStyle = outH !== 1920 ? ` style="aspect-ratio:${outW}/${outH}"` : "";
-    return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}" data-fs="1"${arStyle}${o.play ? ` data-play="${esc(o.play)}"` : ""}>${bg}${camEl}${gameEl}${sepEl}${handle}${hook}${tplCap(look, {...o, group})}${o.edit ? `<div class="tp9-guide" hidden></div>` : ""}</div>`;
+    return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}" data-fs="1"${arStyle}${o.play ? ` data-play="${esc(o.play)}"` : ""}>${bg}${camEl}${gameEl}${sepEl}${handle}${hook}${tplCap(look, {...o, group})}${o.edit ? `<div class="tp9-guide" hidden></div><div class="tp9-guide-v" hidden></div>` : ""}</div>`;
   }
 
   const gv = look.game_src ? tplInset(look.game_src) : "";
@@ -5691,7 +6248,7 @@ function tplPrev(look, o = {}) {
   // corners: % of the cam box's shorter side (50: fully round), as the clip draws them
   const cs = look.cam_style || {}, cst = (cs.r && m ? `border-radius:${tplPx(Math.min(cs.r, 50) / 100 * Math.min(m.w * 10.8, m.h * 19.2))};` : "") + (cs.bw ? `--cb:inset 0 0 0 ${tplPx(cs.bw)} #${cs.bc || "FFFFFF"};` : "");
   const cam = m ? `<div class="tp9-cam${o.edit ? " drag" : ""}${g.stack ? " stack" : ""}${real ? " real" : ""}${cs.r || cs.bw ? " styled" : ""}" data-drag="cam" data-name="Streamer cam" style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%;${cst}">${real || CAM_ART}${o.mini ? "" : "<b>Streamer cam</b>"}${o.edit ? `${RS}` : ""}</div>` : "";
-  return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}"${o.play ? ` data-play="${esc(o.play)}"` : ""}>${band}${cam}${hook}${tplCap(look, {...o, group})}${o.edit ? `<div class="tp9-guide" hidden></div>` : ""}</div>`;
+  return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}"${o.play ? ` data-play="${esc(o.play)}"` : ""}>${band}${cam}${hook}${tplCap(look, {...o, group})}${o.edit ? `<div class="tp9-guide" hidden></div><div class="tp9-guide-v" hidden></div>` : ""}</div>`;
 }
 // One clock for every preview on the page: the words move on every TPL_STEP seconds, and the sample videos are
 // kept at the same point, so a page of styles plays as one.
@@ -5712,7 +6269,17 @@ function tplWatch() { $$(".tp9[data-play]:not([data-io]),video.tpv:not([data-io]
     if (p.classList.contains("dragging")) continue;
     const key = p.dataset.play, look = key === "edit" ? S.tplEdit?.look : S.tplPlay[key];
     let cap = p.querySelector(":scope > .tp9-cap"); if (!look || !cap) continue;
-    const c = look.cap, n = Math.max(1, Math.min(c.per, 5)), group = Math.floor(k / n);
+    const c = look.cap;
+    if (cgNormAnim(c) === "cinematic_glow") {
+      const mini = cap.dataset.cgM === "1", {cycleDurMs} = cgPhraseData(c, 0, mini);
+      const tMs = T * 1000, group = Math.floor(tMs / cycleDurMs), elapsedMs = tMs - group * cycleDurMs;
+      if (cap.dataset.g !== String(group)) {
+        cap.outerHTML = tplCap(look, {group, edit: key === "edit", mini, fromLoop: true}); cap = p.querySelector(":scope > .tp9-cap");
+      }
+      if (cap) tplAnimCg(cap, c, elapsedMs, group);
+      continue;
+    }
+    const n = Math.max(1, Math.min(c.per, 5)), group = Math.floor(k / n);
     if (cap.dataset.g !== String(group)) {          // the next few words
       cap.outerHTML = tplCap(look, {group, edit: key === "edit"}); cap = p.querySelector(":scope > .tp9-cap");
     }
@@ -5775,7 +6342,7 @@ function tplPickDlg(id, made) {
     const c = e.target.closest("[data-pick]"); if (!c) return; sel = c.dataset.pick; $$(".tpd-card", d).forEach(x => x.classList.toggle("on", x === c)); };
   d.ondblclick = e => { if (e.target.closest("[data-pick]")) d.close("ok"); };
   d.onclose = () => { const ok = d.returnValue === "ok"; d.innerHTML = ""; if (ok) tplChoose(id, sel); };
-  d.returnValue = "x"; d.showModal(); filter(f);
+  d.returnValue = "x"; d.showModal(); filter(f); tplWatch();
   $(".tpd-card.on", d)?.scrollIntoView({block: "nearest"});
 }
 async function tplVideoDlg() {
@@ -5825,6 +6392,7 @@ function drawTplTab(body) {
   body.innerHTML = `<section class="set-sec tpl-sec"><div class="tpl-top"><span class="grow"></span><button class="btn sm ghost" data-act="tplvideo">${ic("film")}Preview video</button><button class="btn primary sm" data-act="tplnew">${ic("plus")}New style</button></div>
     ${S.tpl.own.length ? `<h3 class="tpl-h">Yours</h3><div class="tpl-grid">${S.tpl.own.map(tplCard).join("")}</div>` : ""}
     <h3 class="tpl-h">Ready-made</h3><div class="tpl-grid">${S.tpl.builtin.map(tplCard).join("")}</div></section>`;
+  tplWatch();
 }
 // ---- the editor: one preview, two tabs. Nothing is saved until Save changes.
 // Presets: each sets every option of one part at once (the captions' place is kept). The options stay below them.
@@ -5834,6 +6402,7 @@ const CAP_PRESETS = [
   ["Classic pop", {anim: "pop", font: "Poppins ExtraBold", color: "FFFFFF", hi: "FFF000", key: "FFFFFF", outline: 7, shadow: false, size: 128, per: 3, upper: true, pop: 112, bg: false, bgc: "000000", y: null}],
   ["Big word", {anim: "pop", font: "Luckiest Guy", color: "FFFFFF", hi: "FFE600", key: "FFFFFF", outline: 10, shadow: true, size: 186, per: 1, upper: true, pop: 108, bg: false, bgc: "000000", y: 50}],
   ["Neon Bloom", {anim: "neon", font: "Poppins Black", color: "FFFFFF", hi: "7CFF2B", key: "2CF5FF", outline: 0, shadow: true, size: 124, per: 4, upper: true, pop: 100, bg: false, bgc: "000000", y: 50, hue_shift: true, two_tone: true, glow: 70, italic: false, wipe: false}],
+  ["Cinematic Glow", defaultCinematicGlowCap()],
   ["Subtitle", {anim: "none", font: "Poppins ExtraBold", color: "FFFFFF", hi: "FFFFFF", key: "FFFFFF", outline: 0, shadow: false, size: 74, per: 5, upper: false, pop: 100, bg: true, bgc: "0E1014", y: 84}],
   ["Purple box", {anim: "box", font: "Poppins Black", color: "FFFFFF", hi: "7C3AED", key: "FFFFFF", outline: 0, shadow: true, size: 112, per: 3, upper: true, pop: 100, bg: false, bgc: "000000", y: 66}],
   ["Karaoke", {anim: "fill", font: "Titan One", color: "FFFFFF", hi: "4ADE80", key: "FFFFFF", outline: 8, shadow: false, size: 108, per: 4, upper: false, pop: 100, bg: false, bgc: "000000", y: 74}],
@@ -5873,7 +6442,9 @@ const same = (a, b) => Object.keys(b).every(k => JSON.stringify(a[k] ?? null) ==
 const CAM_AT = {top: {x: 0, y: 0, w: 100, h: 40}, bottom: {x: 0, y: 60, w: 100, h: 40}, corner: {x: 4, y: 4, w: 44, h: 17}};
 const TPL_COLORS = ["FFFFFF", "7CFF2B", "2CF5FF", "FFE91F", "FFF000", "FF8B33", "FF3C3C", "FF2E63", "A78BFA", "6BD7FF", "4ADE80", "0E1014"];
 function tplOpen(t, copy, quiet) {
-  S.tplEdit = {id: copy ? null : t.id, name: copy ? `${t.name} copy` : t.name, look: JSON.parse(JSON.stringify(t.look)), tab: "captions", dirty: !!copy};
+  const look = JSON.parse(JSON.stringify(t.look));
+  if (look?.cap) cgHydrateCap(look.cap);
+  S.tplEdit = {id: copy ? null : t.id, name: copy ? `${t.name} copy` : t.name, look, tab: "captions", dirty: !!copy};
   S.styv = copy ? "new" : t.id;
   if (!quiet) remember("styles", S.styv);
   drawTplTab();
@@ -5947,6 +6518,7 @@ function tplPaint() {
   const old = st.querySelector(".tp9");
   if (E.look.layout === "framed_split" && old && old.dataset.fs === "1") {
     patchFramedSplitPreview(old, E.look, focus);
+    tplWatch();
     return;
   }
   // the same layout: only the words and the heading change, so the video keeps playing
@@ -5957,10 +6529,12 @@ function tplPaint() {
     old.className = n.className;
     for (const sel of [".tp9-hook", ".tp9-cap"]) { const a = old.querySelector(":scope > " + sel), b = n.querySelector(":scope > " + sel);
       if (a && b) a.replaceWith(b); else if (a) a.remove(); else if (b) old.querySelector(":scope > .tp9-guide").before(b); }
+    tplWatch();
     return;
   }
   st.innerHTML = tplPrev(E.look, {edit: true, play: "edit", video: "full", focus});
   st.querySelector(".tp9").dataset.layout = key;
+  tplWatch();
 }
 function tplCtl() {
   const E = S.tplEdit, c = E.look.cap, box = $("#tpectl"); if (!box) return;
@@ -5977,7 +6551,15 @@ function tplCtl() {
     `<button type="button" class="tpe-opt${same(part, v) ? " on" : ""}" data-act="tplpre" data-k="${E.tab}" data-i="${i}">${E.tab === "heading" ? hookSample(v) : E.tab === "captions" ? capSample(v, i) : tplPrev(look(v), {mini: true, play: `pre-${E.tab}-${i}`, video: false})}<em>${esc(name)}</em></button>`).join("")}</div></div>`;
   // a caption preset as its captions alone, as big as the tile allows (fewer words at a time, bigger), still moving
   const capSample = (v, i) => {
-    const per = Math.max(1, Math.min(v.per, 5)), key = `pre-captions-${i}`, perLine = v.two_tone && per >= 2 ? Math.ceil(per / 2) : per;
+    const key = `pre-captions-${i}`;
+    if (v.anim === "cinematic_glow" || v.anim === "glow_wave") {
+      const L = {...E.look, cap: {...JSON.parse(JSON.stringify(v)), anim: "cinematic_glow", x: 50, y: 50}, hook: {...E.look.hook, show: false}, layout: "crop", cam: null, _zoom: 1.48};
+      S.tplPlay[key] = L;
+      const {cycleDurMs} = cgPhraseData(L.cap, 0, true);
+      const grp = Math.floor(performance.now() / cycleDurMs);
+      return `<div class="tp9 cps" data-play="${key}" style="background-color:#0b0f18;background-image:linear-gradient(180deg,rgba(8,12,20,.62),rgba(8,12,20,.76)),url('${tplSrc("blur.jpg")}')">${tplCap(L, {group: grp, mini: true})}</div>`;
+    }
+    const per = Math.max(1, Math.min(v.per, 5)), perLine = v.two_tone && per >= 2 ? Math.ceil(per / 2) : per;
     const L = {...E.look, cap: {...c, ...CAP_NEON_DEF, ...v, y: 50}, hook: {...E.look.hook, show: false}, layout: "crop", cam: null,
                _zoom: Math.min(3, 88 / ((v.size * (S.tpl.em?.[v.font] || .72) / 10.8) * 0.62 * perLine * 5.5))};
     S.tplPlay[key] = L;
@@ -5986,22 +6568,131 @@ function tplCtl() {
   // a heading preset as the heading itself, big enough to read, on a picture of the video
   const hookSample = v => `<span class="hps" style="background-image:url('${tplSrc("blur.jpg")}')"><span style="font-family:'pcf ${esc(v.font)}',sans-serif;color:#${v.color};${v.bg ? `background:#${v.bgc};` : ""}${v.outline ? `-webkit-text-stroke:${v.outline / 3}px #000;paint-order:stroke fill;` : ""}">He did it</span></span>`;
   if (E.tab === "captions") {
+    cgHydrateCap(c);
     const pre = presets(CAP_PRESETS, c, v => ({...E.look, cap: {...c, ...CAP_NEON_DEF, ...v}, hook: {...E.look.hook, show: false}, layout: "crop", cam: null}));
-    const anim = Object.entries(S.tpl.anims || {}).map(([k, l]) => {
-      const aCap = k === "neon" ? {...c, anim: "neon", per: c.two_tone ? 4 : 2, y: 50, size: Math.max(c.size, 136), outline: 0, glow: c.glow ?? 70, hi: c.anim === "neon" ? c.hi : NEON_DEFAULT_HI, hue_shift: c.anim === "neon" ? c.hue_shift : true} : {...c, anim: k, per: 2, y: 50, size: Math.max(c.size, 150)};
+    const animMap = {pop: "Pop", box: "Box", fill: "Fill", none: "Plain", neon: "Neon Glow", cinematic_glow: "Glow Wave", ...(S.tpl.anims || {})};
+    if (!animMap.cinematic_glow) animMap.cinematic_glow = "Glow Wave";
+    const anim = Object.entries(animMap).map(([k, l]) => {
+      let aCap;
+      if (k === "cinematic_glow") {
+        const curCg = c.anim === "cinematic_glow" && c.cinematicGlow ? cleanCinematicGlowConfig(c.cinematicGlow) : defaultCinematicGlowConfig();
+        aCap = {...defaultCinematicGlowCap(), font: c.anim === "cinematic_glow" ? c.font : CG_DEFAULT_FONT, color: c.anim === "cinematic_glow" ? c.color : "FFFFFF", size: 86, x: 50, y: 50, cinematicGlow: {...curCg, lineCount: "2"}};
+        return tile("cap.anim", k, `${tplPrev({...E.look, cap: aCap, hook: {show: false}, layout: "crop", _zoom: 1.15}, {mini: true, play: "anim-" + k})}<em>${esc(l)}</em>`, c.anim === k);
+      } else if (k === "neon") {
+        aCap = {...c, anim: "neon", per: c.two_tone ? 4 : 2, y: 50, size: Math.max(c.size, 136), outline: 0, glow: c.glow ?? 70, hi: c.anim === "neon" ? c.hi : NEON_DEFAULT_HI, hue_shift: c.anim === "neon" ? c.hue_shift : true};
+      } else {
+        aCap = {...c, anim: k, per: 2, y: 50, size: Math.max(c.size, 150)};
+      }
       return tile("cap.anim", k, `${tplPrev({...E.look, cap: aCap, hook: {show: false}, layout: "crop"}, {mini: true, play: "anim-" + k})}<em>${esc(l)}</em>`, c.anim === k);
     }).join("");
     if (c.show === false) { box.innerHTML = `<div class="tpe-sec">${toggle("cap.show", "Show the captions", false)}</div>`; return; }
-    const isNeon = c.anim === "neon", glowLbl = v => v < 35 ? "Subtle" : v < 75 ? "Medium" : "Intense";
+    const isNeon = c.anim === "neon", isCg = c.anim === "cinematic_glow", glowLbl = v => v < 35 ? "Subtle" : v < 75 ? "Medium" : "Intense";
     const neonCtl = isNeon ? `<div class="tpe-sec"><h4>Neon Bloom</h4>${toggle("cap.hue_shift", "Dynamic hue-shift", !!c.hue_shift)}${toggle("cap.two_tone", "Two-tone lines (White + Neon)", !!c.two_tone)}${range("cap.glow", "Glow intensity", 0, 100, c.glow ?? 65, glowLbl)}${toggle("cap.italic", "Italic hype mode", !!c.italic)}${toggle("cap.wipe", "Feathered wipe", !!c.wipe)}</div>` : "";
+    let cgCtl = "";
+    if (isCg) {
+      c.cinematicGlow = cleanCinematicGlowConfig(c.cinematicGlow);
+      const cg = c.cinematicGlow;
+      const cgRange = (path, label, min, max, step, val, fmt, opts = {}) =>
+        `<div class="tpe-row${opts.disabled ? " fs-disabled" : ""}"><span>${label}</span><div class="tpe-rng"><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-cg-r="${path}"${opts.disabled ? " disabled" : ""}><b class="${opts.cls || "cg-rng-b"}">${fmt(val)}</b></div></div>`;
+      const cgTog = (path, label, on) => `<label class="tpe-row tpe-tog"><span>${label}</span><input type="checkbox" class="sw-tog" data-cg-t="${path}"${on ? " checked" : ""}></label>`;
+      const cgColor = (path, label, cur, swatches) =>
+        `<div class="tpe-row"><span>${label}</span><div class="tpe-sw">${swatches.map(x => `<button type="button" class="swc${x === cur ? " on" : ""}" style="background:#${x}" data-cg-b="${path}" data-v="${x}" aria-label="#${x}"></button>`).join("")}<label class="swc any" title="Any colour"><input type="color" data-cg-c="${path}" value="#${cur}"></label><input type="text" class="fs-hex" maxlength="7" data-cg-hex="${path}" value="#${cur}" aria-label="${label} hex"></div></div>`;
+      const cgSeg = (path, label, cur, items) =>
+        `<div class="tpe-row"><span>${label}</span><div class="seg">${items.map(([k, l]) => `<button type="button" data-cg-b="${path}" data-v="${k}" aria-pressed="${String(cur) === String(k)}">${l}</button>`).join("")}</div></div>`;
+      const cgChips = (path, cur, items) =>
+        `<div class="fs-chips">${items.map(([k, l]) => `<button type="button" class="fs-chip${String(cur) === String(k) ? " on" : ""}" data-cg-b="${path}" data-v="${k}">${l}</button>`).join("")}</div>`;
+      const isWaveExit = cg.exitStyle === "ghost_wave" || cg.exitStyle === "reverse_wave" || cg.exitStyle === "center_out";
+      const showSplitStyle = cg.lineCount === "2" || cg.lineCount === "3" || cg.lineCount === "auto";
+      const driftFmt = v => (Number(v) > 0 ? "+" : "") + Math.round(Number(v)) + " px";
+      cgCtl = `
+        <div class="tpe-sec">
+          <div class="fs-head"><h4>Cinematic Glow</h4><button type="button" class="btn sm ghost" data-act="cgreset">Reset to defaults</button></div>
+          <p class="tpe-note">After Effects Deep Glow lighting stack with pre-locked multi-line word slots, non-linear glow threshold, and smooth word-wave dissolves.</p>
+
+          <div class="fs-card"><div class="fs-card-h"><b>A. Glow Settings</b></div>
+            ${cgColor("glowColor", "Glow color", cg.glowColor, CG_GLOW_SWATCHES)}
+            ${cgRange("glowIntensity", "Glow intensity", 0, 200, 1, cg.glowIntensity, v => Math.round(v) + "%")}
+            ${cgRange("glowOpacity", "Glow opacity", 0, 100, 1, cg.glowOpacity, v => Math.round(v) + "%")}
+            ${cgRange("innerGlowIntensity", "Inner glow intensity", 0, 100, 1, cg.innerGlowIntensity, v => Math.round(v) + "%")}
+            ${cgRange("innerGlowRadius", "Inner glow radius", 0, 25, 0.5, cg.innerGlowRadius, v => Number(v) + " px")}
+            ${cgRange("outerBloomIntensity", "Outer bloom intensity", 0, 100, 1, cg.outerBloomIntensity, v => Math.round(v) + "%")}
+            ${cgRange("outerBloomRadius", "Outer bloom radius", 0, 65, 0.5, cg.outerBloomRadius, v => Number(v) + " px")}
+            ${cgRange("glowThreshold", "Glow threshold", 0, 85, 1, cg.glowThreshold, v => Math.round(v) + "%")}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>B. Shadow Settings</b></div>
+            ${cgColor("shadowColor", "Shadow color", cg.shadowColor, CG_SHADOW_SWATCHES)}
+            ${cgRange("shadowOpacity", "Shadow opacity", 0, 100, 1, cg.shadowOpacity, v => Math.round(v) + "%")}
+            ${cgRange("shadowBlur", "Shadow blur", 0, 45, 0.5, cg.shadowBlur, v => Number(v) + " px")}
+            ${cgRange("shadowDistance", "Shadow distance", 0, 30, 0.5, cg.shadowDistance, v => Number(v) ? Number(v) + " px" : "0 px")}
+            ${cgRange("shadowAngle", "Shadow angle", 0, 360, 1, cg.shadowAngle, v => Math.round(v) + "°", {disabled: cg.shadowDistance <= 0})}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>C. Transition &amp; Word-Wave Timing</b></div>
+            ${cgRange("appearMs", "Appear duration", 40, 600, 10, cg.appearMs, v => Math.round(v) + " ms")}
+            ${cgRange("disappearMs", "Disappear duration", 80, 1000, 10, cg.disappearMs, v => Math.round(v) + " ms")}
+            <div class="tpe-row"><span>Exit transition style</span></div>
+            ${cgChips("exitStyle", cg.exitStyle, [["ghost_wave", "Left-to-Right Ghost Wave"], ["simultaneous", "Simultaneous Fade"], ["reverse_wave", "Right-to-Left Wave"], ["center_out", "Center-Out Dissolve"], ["hard_cut", "Hard Cut"]])}
+            ${isWaveExit ? cgRange("waveOverlap", "Wave stagger overlap", 0, 100, 1, cg.waveOverlap, v => Math.round(v) + "%") : ""}
+            <div class="tpe-row"><span>Transition easing</span></div>
+            ${cgChips("easing", cg.easing, [["ease_in_out", "Cinematic Smooth"], ["ease_out", "Soft Ease-Out"], ["linear", "Linear"]])}
+            ${cgRange("microBlur", "Entry/exit micro-blur", 0, 10, 0.5, cg.microBlur, v => Number(v) ? Number(v) + " px" : "Off")}
+            ${cgRange("verticalDrift", "Vertical drift", -20, 20, 1, cg.verticalDrift, driftFmt)}
+            ${cgTog("breathingScale", "Breathing scale drift", cg.breathingScale)}
+            ${cg.breathingScale ? cgRange("breathingStrength", "Breathing strength", 0, 6, 0.5, cg.breathingStrength, v => Number(v) + "%") : ""}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>D. Keyword Highlighting</b></div>
+            ${cgTog("keywordHighlight", "Enable keyword highlighting", cg.keywordHighlight)}
+            ${cg.keywordHighlight ? `<div class="cg-sub">
+              ${cgSeg("keywordMode", "Detection mode", cg.keywordMode, [["auto", "Auto (Smart)"], ["custom", "Custom Only"], ["auto_custom", "Auto + Custom"]])}
+              ${cg.keywordMode !== "custom" ? cgSeg("keywordDensity", "Auto density", cg.keywordDensity, [["low", "Low"], ["medium", "Medium"], ["high", "High"]]) : ""}
+              ${cg.keywordMode !== "auto" ? `<div class="tpe-row"><span>Custom keywords (comma-separated)</span></div><input type="text" class="cg-input" data-cg-txt="customKeywords" value="${esc(cg.customKeywords)}" placeholder="e.g. win everything, gold, clutch moment">` : ""}
+              ${cgColor("keywordColor", "Keyword text color", cg.keywordColor, CG_KW_SWATCHES)}
+              ${cgTog("keywordMatchGlow", "Match glow to keyword color", cg.keywordMatchGlow)}
+              ${cg.keywordMatchGlow ? "" : `${cgSeg("keywordGlowMode", "Keyword glow color", cg.keywordGlowMode, [["main", "Keep Main Glow"], ["custom", "Custom Glow"]])}${cg.keywordGlowMode === "custom" ? cgColor("keywordGlowColor", "Custom keyword glow", cg.keywordGlowColor, CG_KW_SWATCHES) : ""}`}
+              ${cgRange("keywordGlowBoost", "Keyword glow boost", 0, 150, 1, cg.keywordGlowBoost, v => Math.round(v) + "%")}
+              ${cgRange("keywordScaleBoost", "Keyword scale boost", 100, 115, 1, cg.keywordScaleBoost, v => Math.round(v) + "%")}
+            </div>` : ""}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>E. Line Splitting &amp; Typography</b></div>
+            ${cgSeg("lineCount", "Line count", cg.lineCount, [["1", "1 Line"], ["2", "2 Lines"], ["3", "3 Lines"], ["auto", "Auto"]])}
+            ${showSplitStyle ? `<div class="tpe-row"><span>Line split style</span></div>${cgChips("lineSplitStyle", cg.lineSplitStyle, [["pyramid", "Top-Short / Bottom-Long"], ["balanced", "Balanced Width"], ["pause", "Natural Pause / Clause"], ["width", "Width Wrap Only"]])}` : ""}
+            ${cgRange("lineHeight", "Line height", 1.0, 1.8, 0.05, cg.lineHeight, v => Number(v).toFixed(2))}
+            ${cgRange("maxWords", "Max words per phrase", 2, 10, 1, cg.maxWords, v => Math.round(v) + " words")}
+            ${cgColor("cap.color", "Core text color", c.color, CG_CORE_SWATCHES)}
+            ${cgRange("coreOpacity", "Core opacity", 50, 100, 1, cg.coreOpacity, v => Math.round(v) + "%")}
+            ${cgRange("cap.size", "Font size", 32, 120, 1, Math.max(32, Math.min(120, c.size || 62)), v => Math.round(v) + " px")}
+            ${cgRange("letterSpacing", "Letter spacing", 0, 24, 0.5, cg.letterSpacing, v => "+" + Number(v) + " px")}
+            ${cgTog("cap.upper", "Uppercase (ALL CAPS)", c.upper)}
+            ${cgSeg("italicMode", "Italic mode", cg.italicMode, [["upright", "Upright"], ["italic", "Italic"], ["auto", "Auto Emphasis"]])}
+            ${cgRange("outline", "Optional outline", 0, 6, 0.5, cg.outline, v => Number(v) ? Number(v) + " px" : "None")}
+            ${cg.outline > 0 ? cgColor("outlineColor", "Outline color", cg.outlineColor, CG_SHADOW_SWATCHES) : ""}
+            ${(() => {
+              const cgGeo = tplGeo(E.look), cgOutW = cgGeo.outW || 1080, cgOutH = cgGeo.outH || 1920;
+              const curX = c.x != null ? Math.max(0, Math.min(100, Number(c.x))) : 50;
+              const curY = c.y != null ? Math.max(0, Math.min(100, Number(c.y))) : Math.round(cgGeo.cap / cgOutH * 1000) / 10;
+              const fmtPos = (v, dim) => { const n = Math.round(Number(v) * 10) / 10; return `${n}% (${Math.round(dim * n / 100)} px)`; };
+              const atCenter = Math.abs(curX - 50) < 0.05 && Math.abs(curY - 50) < 0.05;
+              return `<div class="cg-sub">
+                <div class="tpe-row"><span>Place</span><div class="tpe-place">${atCenter ? "<b>Centered</b>" : `<button type="button" class="btn sm ghost" data-act="cgposreset">Reset Center</button>`}</div></div>
+                ${cgRange("cap.x", "Horizontal (X Axis)", 0, 100, 0.5, curX, v => fmtPos(v, cgOutW), {cls: "cg-pos-b"})}
+                ${cgRange("cap.y", "Vertical (Y Axis)", 0, 100, 0.5, curY, v => fmtPos(v, cgOutH), {cls: "cg-pos-b"})}
+              </div>`;
+            })()}
+          </div>
+        </div>`;
+    }
     box.innerHTML = `<div class="tpe-sec">${toggle("cap.show", "Show the captions", true)}</div>${pre}<div class="tpe-sec"><h4>Animation</h4><div class="tpe-anims">${anim}</div></div>
-      ${neonCtl}<div class="tpe-sec"><h4>Font</h4>${fonts("cap.font")}</div>
-      <div class="tpe-sec"><h4>Colours</h4>${colors("cap.color", isNeon && c.two_tone ? "Line 1 (White)" : "Text")}${c.anim !== "none" ? colors("cap.hi", c.anim === "box" ? "Box" : isNeon ? "Neon accent" : "Word being said") : ""}${isNeon ? "" : colors("cap.key", "Key words")}
+      ${neonCtl}${cgCtl}<div class="tpe-sec"><h4>Font</h4>${fonts("cap.font")}</div>
+      ${isCg ? "" : `<div class="tpe-sec"><h4>Colours</h4>${colors("cap.color", isNeon && c.two_tone ? "Line 1 (White)" : "Text")}${c.anim !== "none" ? colors("cap.hi", c.anim === "box" ? "Box" : isNeon ? "Neon accent" : "Word being said") : ""}${isNeon ? "" : colors("cap.key", "Key words")}
         ${toggle("cap.bg", "Background behind the words", c.bg)}${c.bg ? colors("cap.bgc", "Background colour") : ""}</div>
       <div class="tpe-sec"><h4>Size and shape</h4>${range("cap.size", "Size", 60, 200, c.size, v => v < 95 ? "Small" : v < 140 ? "Medium" : "Large")}
         ${isNeon ? "" : range("cap.outline", "Outline", 0, 14, c.outline, v => v ? v : "None") + toggle("cap.shadow", "Shadow", c.shadow)}
         <div class="tpe-row"><span>Words at a time</span><div class="seg tpe-per">${[1, 2, 3, 4, 5].map(v => `<button type="button" data-tf="cap.per" data-v="${v}" aria-pressed="${c.per === v}">${v}</button>`).join("")}</div></div>
-        ${toggle("cap.upper", "Capital letters", c.upper)}${place("cap.y", c.y)}</div>`;
+        ${toggle("cap.upper", "Capital letters", c.upper)}${place("cap.y", c.y)}</div>`}`;
+    tplWatch();
   } else if (E.tab === "heading") {
     const h = E.look.hook;
     const pre = presets(HOOK_PRESETS, {...h, outline: h.outline ?? (h.bg ? 0 : 6)}, v => ({...E.look, hook: {...h, ...v, show: true, y: 50}, cap: {...c, y: 85}, layout: "crop", cam: null}));
@@ -6144,11 +6835,45 @@ function fsSet(path, v, rebuild = false) {
   tplPaint();
   if (rebuild) tplCtl();
 }
+function cgSet(path, v, rebuild = false) {
+  const E = S.tplEdit; if (!E) return;
+  const cap = E.look.cap;
+  cap.cinematicGlow = cleanCinematicGlowConfig(cap.cinematicGlow);
+  if (path === "cap.color") cap.color = v;
+  else if (path === "cap.size") cap.size = Math.max(32, Math.min(120, Math.round(Number(v) || 62)));
+  else if (path === "cap.upper") cap.upper = !!v;
+  else if (path === "cap.x" || path === "cap.y") {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(v) * 10) / 10));
+    if (path === "cap.x") cap.x = pct; else cap.y = pct;
+    E.dirty = true;
+    const el = $("#tpestage .tp9-cap.cg");
+    if (el && !rebuild) {
+      if (path === "cap.x") el.style.left = pct.toFixed(2) + "%";
+      else el.style.top = pct.toFixed(2) + "%";
+      return;
+    }
+    tplPaint();
+    if (rebuild) tplCtl();
+    return;
+  } else {
+    cap.cinematicGlow[path] = v;
+    cap.cinematicGlow = cleanCinematicGlowConfig(cap.cinematicGlow);
+    if (path === "maxWords") cap.per = cap.cinematicGlow.maxWords;
+    if (path === "outline") cap.outline = Math.round(cap.cinematicGlow.outline);
+  }
+  E.dirty = true;
+  tplPaint();
+  if (rebuild) tplCtl();
+}
 function tplSet(path, v) {
   const ks = path.split("."), last = ks.pop(), o = ks.reduce((x, k) => x[k], S.tplEdit.look);
   o[last] = v; S.tplEdit.dirty = true; tplPaint();
 }
 document.addEventListener("click", e => {
+  const cgb = e.target.closest("#tpectl [data-cg-b]");
+  if (cgb && S.tplEdit) {
+    return cgSet(cgb.dataset.cgB, cgb.dataset.v, true);
+  }
   const fsb = e.target.closest("#tpectl [data-fs-b]");
   if (fsb && S.tplEdit) {
     const p = fsb.dataset.fsB, v = fsb.dataset.v;
@@ -6158,11 +6883,77 @@ document.addEventListener("click", e => {
   const v = b.dataset.v, path = b.dataset.tf;
   if (path === "layout" && (v === "podcast" || v === "framed_split")) S.tplEdit.look.cam = null;
   if (path === "layout" && v === "framed_split") S.tplEdit.look.framedSplitConfig = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
+  if (path === "cap.anim" && v === "cinematic_glow" && S.tplEdit.look.cap.anim !== "cinematic_glow") {
+    const prevCg = S.tplEdit.look.cap.cinematicGlow;
+    const defCap = defaultCinematicGlowCap();
+    if (prevCg && typeof prevCg === "object") {
+      defCap.cinematicGlow = cleanCinematicGlowConfig(prevCg);
+      defCap.per = defCap.cinematicGlow.maxWords;
+      defCap.outline = Math.round(defCap.cinematicGlow.outline);
+    }
+    Object.assign(S.tplEdit.look.cap, defCap);
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
   tplSet(path, path === "cap.per" ? Number(v) : v); tplCtl();
 });
 document.addEventListener("input", e => {
   const t = e.target; if (!S.tplEdit) return;
   if (t.id === "tpe_name") { S.tplEdit.name = t.value; S.tplEdit.dirty = true; return; }
+  if (t.dataset.cgR) {
+    const p = t.dataset.cgR, val = Number(t.value);
+    const prevCg = cleanCinematicGlowConfig(S.tplEdit.look.cap.cinematicGlow);
+    const prevDist = prevCg.shadowDistance, prevOut = prevCg.outline;
+    const prevCentered = (p === "cap.x" || p === "cap.y") && Math.abs((S.tplEdit.look.cap.x ?? 50) - 50) < 0.05 && Math.abs((S.tplEdit.look.cap.y ?? 50) - 50) < 0.05;
+    cgSet(p, val, false);
+    const b = t.nextElementSibling;
+    if (b) {
+      if (p === "cap.x" || p === "cap.y") {
+        const geo = tplGeo(S.tplEdit.look), dim = p === "cap.x" ? (geo.outW || 1080) : (geo.outH || 1920);
+        const n = Math.round(val * 10) / 10;
+        b.textContent = `${n}% (${Math.round(dim * n / 100)} px)`;
+      } else if (p === "appearMs" || p === "disappearMs") b.textContent = Math.round(val) + " ms";
+      else if (p === "shadowAngle") b.textContent = Math.round(val) + "°";
+      else if (p === "lineHeight") b.textContent = Number(val).toFixed(2);
+      else if (p === "maxWords") b.textContent = Math.round(val) + " words";
+      else if (p === "letterSpacing") b.textContent = "+" + Number(val) + " px";
+      else if (p === "verticalDrift") b.textContent = (val > 0 ? "+" : "") + Math.round(val) + " px";
+      else if (p === "microBlur") b.textContent = val ? Number(val) + " px" : "Off";
+      else if (p === "outline") b.textContent = val ? Number(val) + " px" : "None";
+      else if (p === "cap.size" || p === "innerGlowRadius" || p === "outerBloomRadius" || p === "shadowBlur" || p === "shadowDistance") b.textContent = Number(val) + " px";
+      else if (p === "breathingStrength") b.textContent = Number(val) + "%";
+      else b.textContent = Math.round(val) + "%";
+    }
+    const nowCentered = (p === "cap.x" || p === "cap.y") && Math.abs((S.tplEdit.look.cap.x ?? 50) - 50) < 0.05 && Math.abs((S.tplEdit.look.cap.y ?? 50) - 50) < 0.05;
+    if ((p === "shadowDistance" && (val > 0) !== (prevDist > 0))
+      || (p === "outline" && (val > 0) !== (prevOut > 0))
+      || ((p === "cap.x" || p === "cap.y") && prevCentered !== nowCentered)) {
+      const placeEl = $("#tpectl .cg-sub .tpe-place");
+      if (p === "cap.x" || p === "cap.y") {
+        if (placeEl) placeEl.innerHTML = nowCentered ? "<b>Centered</b>" : `<button type="button" class="btn sm ghost" data-act="cgposreset">Reset Center</button>`;
+      } else tplCtl();
+    }
+    return;
+  }
+  if (t.dataset.cgC) {
+    const hex = t.value.slice(1).toUpperCase();
+    cgSet(t.dataset.cgC, hex, false);
+    const hx = $(`#tpectl [data-cg-hex="${t.dataset.cgC}"]`);
+    if (hx) hx.value = "#" + hex;
+    return;
+  }
+  if (t.dataset.cgHex) {
+    const clean = t.value.trim().replace(/^#/, "").toUpperCase();
+    if (/^[0-9A-F]{6}$/.test(clean)) {
+      cgSet(t.dataset.cgHex, clean, false);
+      const cp = $(`#tpectl [data-cg-c="${t.dataset.cgHex}"]`);
+      if (cp) cp.value = "#" + clean;
+    }
+    return;
+  }
+  if (t.dataset.cgTxt) {
+    cgSet(t.dataset.cgTxt, t.value, false);
+    return;
+  }
   if (t.dataset.fsR) {
     const p = t.dataset.fsR, val = Number(t.value), fc = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
     const prevBw = (p === "camBorderWidth" ? fc.camBorderWidth : p === "gameBorderWidth" ? fc.gameBorderWidth : null);
@@ -6218,6 +7009,8 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target; if (!S.tplEdit) return;
+  if (t.dataset.cgT) { cgSet(t.dataset.cgT, t.checked, true); return; }
+  if (t.dataset.cgC || t.dataset.cgHex) { tplCtl(); return; }
   if (t.dataset.fsT) { fsSet(t.dataset.fsT, t.checked, true); return; }
   if (t.dataset.fsC || t.dataset.fsHex) { tplCtl(); return; }
   if (t.dataset.tt) { tplSet(t.dataset.tt, t.checked); tplCtl(); }
@@ -6323,22 +7116,46 @@ document.addEventListener("click", e => {
   if (S.tplEdit.tab !== "layout") { S.tplEdit.tab = "layout"; $$(".tpe-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === "layout"))); tplCtl(); tplPaint(); }
   const sec = $("#tpe-part"); if (sec) { sec.scrollIntoView({behavior: "smooth", block: "center"}); sec.classList.remove("flash"); void sec.offsetWidth; sec.classList.add("flash"); }
 });
-// dragging the captions or the heading up and down the preview; they snap to the top, middle and bottom guides
+// dragging the captions or the heading in the preview; Cinematic Glow moves freely on X and Y with live slider sync
 document.addEventListener("pointerdown", e => {
   const el = e.target.closest("#tpestage [data-drag]"); if (!el || !S.tplEdit || el.dataset.drag === "cam") return;
   const tab = el.dataset.drag === "hook" ? "heading" : "captions";
   if (S.tplEdit.tab !== tab) { S.tplEdit.tab = tab; $$(".tpe-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === tab))); tplCtl(); $("#tpestage .tp9").className = "tp9 f-" + (tab === "heading" ? "hook" : "cap"); }
   e.preventDefault();
-  const stage = $("#tpestage .tp9"), r = stage.getBoundingClientRect(), guide = $(".tp9-guide", stage), key = el.dataset.drag;
+  const stage = $("#tpestage .tp9"), r = stage.getBoundingClientRect(), guide = $(".tp9-guide", stage), guideV = $(".tp9-guide-v", stage), key = el.dataset.drag;
+  const isCgCap = key === "cap" && S.tplEdit.look.cap.anim === "cinematic_glow";
+  const geo = isCgCap ? tplGeo(S.tplEdit.look) : null;
+  const outW = geo?.outW || 1080, outH = geo?.outH || 1920;
+  const startX = isCgCap ? (S.tplEdit.look.cap.x ?? 50) : 50;
+  const startY = isCgCap ? (S.tplEdit.look.cap.y != null ? S.tplEdit.look.cap.y : geo.cap / outH * 100) : 50;
+  const grabDx = isCgCap ? e.clientX - (r.left + startX / 100 * r.width) : 0;
+  const grabDy = isCgCap ? e.clientY - (r.top + startY / 100 * r.height) : 0;
   stage.classList.add("dragging"); el.setPointerCapture(e.pointerId);
   const move = ev => {
+    if (isCgCap) {
+      let vx = Math.max(0, Math.min(100, (ev.clientX - grabDx - r.left) / r.width * 100));
+      let vy = Math.max(0, Math.min(100, (ev.clientY - grabDy - r.top) / r.height * 100));
+      const snapX = Math.abs(vx - 50) < 1.8 ? 50 : null;
+      const snapY = [15, 50, 80].find(g => Math.abs(g - vy) < 1.8);
+      if (snapX != null) vx = snapX;
+      if (snapY != null) vy = snapY;
+      vx = Math.round(vx * 10) / 10; vy = Math.round(vy * 10) / 10;
+      if (guide) { guide.hidden = snapY == null; if (snapY != null) guide.style.top = snapY + "%"; }
+      if (guideV) { guideV.hidden = snapX == null; if (snapX != null) guideV.style.left = snapX + "%"; }
+      el.style.left = vx + "%"; el.style.top = vy + "%";
+      S.tplEdit.look.cap.x = vx; S.tplEdit.look.cap.y = vy; S.tplEdit.dirty = true;
+      const rx = $('#tpectl [data-cg-r="cap.x"]'), ry = $('#tpectl [data-cg-r="cap.y"]');
+      if (rx) { rx.value = vx; if (rx.nextElementSibling) rx.nextElementSibling.textContent = `${vx}% (${Math.round(outW * vx / 100)} px)`; }
+      if (ry) { ry.value = vy; if (ry.nextElementSibling) ry.nextElementSibling.textContent = `${vy}% (${Math.round(outH * vy / 100)} px)`; }
+      return;
+    }
     let v = Math.max(5, Math.min(95, (ev.clientY - r.top) / r.height * 100));
     const snap = [15, 50, 80].find(g => Math.abs(g - v) < 2.2);
     if (snap) v = snap;
     guide.hidden = !snap; if (snap) guide.style.top = snap + "%";
     el.style.top = v + "%"; S.tplEdit.look[key].y = Math.round(v * 10) / 10; S.tplEdit.dirty = true;
   };
-  const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); stage.classList.remove("dragging"); guide.hidden = true; tplCtl(); };
+  const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); stage.classList.remove("dragging"); if (guide) guide.hidden = true; if (guideV) guideV.hidden = true; tplCtl(); };
   el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
 });
 // direct drag handle on the center separator inside the live 9:16 preview (4:5 Split Bar)
@@ -6369,7 +7186,11 @@ async function tplAct(a, d) {
   if (a === "tplauto") { tplSet(d.k, null); return tplCtl(); }
   if (a === "tplpre") {           // a preset: every option of that part at once; the captions keep their place
     const E = S.tplEdit, i = Number(d.i);
-    if (d.k === "captions") Object.assign(E.look.cap, CAP_NEON_DEF, CAP_PRESETS[i][1]);
+    if (d.k === "captions") {
+      const preVal = JSON.parse(JSON.stringify(CAP_PRESETS[i][1]));
+      delete E.look.cap.cinematicGlow; delete E.look.cap.x;
+      Object.assign(E.look.cap, CAP_NEON_DEF, preVal);
+    }
     else if (d.k === "heading") Object.assign(E.look.hook, HOOK_PRESETS[i][1]);
     else {
       const v = LAYOUT_PRESETS[i][1];
@@ -6377,6 +7198,14 @@ async function tplAct(a, d) {
       if (v.layout === "framed_split") { E.look.framedSplitConfig = defaultFramedSplitConfig(); E.look.hook.y = null; }
     }
     E.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "cgreset") {
+    Object.assign(S.tplEdit.look.cap, defaultCinematicGlowCap());
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "cgposreset") {
+    S.tplEdit.look.cap.x = 50; S.tplEdit.look.cap.y = 50;
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
   }
   if (a === "fsswap") {
     const fc = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
@@ -6410,6 +7239,7 @@ async function tplAct(a, d) {
     tplDraftClear(); S.tplEdit = null; S.styv = ""; remember("styles", ""); return drawTplTab(); }
   if (a === "tplsave") {
     const E = S.tplEdit, name = E.name.trim() || "My style";
+    if (E.look?.cap) cgHydrateCap(E.look.cap);
     const out = E.id ? await send(`/api/templates/${E.id}`, {name, look: E.look}, "PUT") : await send("/api/templates", {name, look: E.look});
     S.tpl = out; S.tplEdit = null; tplDraftClear(); S.styv = ""; remember("styles", ""); drawTplTab(); drawCampBar();
     return toast(E.id ? "Style saved. New clips that use it look like this." : `${name} saved. Pick it for a streamer or a video.`, "ok");

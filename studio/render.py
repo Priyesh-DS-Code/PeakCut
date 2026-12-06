@@ -7,7 +7,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from . import config, framed_split, roman, split, templates
+from . import cinematic_glow, config, framed_split, roman, split, templates
 from .media import NO_WINDOW, run
 
 W, H = config.OUT_W, config.OUT_H
@@ -68,6 +68,13 @@ class _Font:
             return self._pil["f"].getlength(text) * self.em(size) / 200
         except Exception:  # noqa: BLE001 - no measuring library: a fair estimate keeps clips rendering
             return len(text) * self.em(size) * 0.62
+
+    def width_spaced(self, text, size, fsp=0.0):
+        """Pixels wide at this ASS size including letter-spacing (fsp px between characters)."""
+        w = self.width(text, size)
+        if fsp and len(text) > 1:
+            w += fsp * (len(text) - 1)
+        return w
 
     def cap_shift(self, size):
         """How far below the anchor the middle of a capital letter sits when text is centred on a point."""
@@ -417,6 +424,284 @@ def _neon_group_events(g, texts, gi, start, g_start, g_end, cap_y, f, st) -> lis
     return ev
 
 
+def _cg_alpha_hex(opacity: float) -> str:
+    """Convert 0..1 opacity into an ASS alpha override value (&H00& opaque .. &HFF& invisible)."""
+    op = max(0.0, min(1.0, float(opacity)))
+    return f"&H{int(round((1.0 - op) * 255)):02X}&"
+
+
+def _cg_t(t0: int, t1: int, accel: float, body: str) -> str:
+    """Safe ASS \\t(...) transform tag; skips zero/negative durations."""
+    if t1 <= t0 or not body:
+        return ""
+    if abs(accel - 1.0) < 0.01:
+        return f"\\t({t0},{t1},{body})"
+    return f"\\t({t0},{t1},{accel:.2f},{body})"
+
+
+def _cg_group_events(g, texts, start, g_start, g_end, cap_y, f, st, strong, play_w=W, play_h=H) -> list:
+    """Render one caption phrase with AE-style 3-layer Deep Glow + Word-Wave ASS events.
+
+    Computes deterministic multi-line splits and pre-locked (x, y) word coordinates upfront so earlier words
+    never shift as later words appear or dissolve.
+    """
+    cg = cinematic_glow.clean_config(st.get("cg"))
+    scale_x = play_w / float(W)
+    dur_ms = max(100, int(round((g_end - g_start) * 1000)))
+    ts_s, ts_e = _ts(g_start), _ts(g_end)
+
+    kw_indices = cinematic_glow.select_keywords(g, cg, strong)
+    is_italic = (cg["italicMode"] == "italic"
+                 or (cg["italicMode"] == "auto" and cinematic_glow.should_auto_italic(g, strong)))
+    fax = "\\fax-0.16" if is_italic else ""
+
+    base_size = max(24, int(st["size"]))
+    size = base_size
+    max_w = (cinematic_glow.CAP_MAX_W_CG * scale_x) - (28.0 * scale_x if is_italic else 0.0)
+    kw_scale = cg["keywordScaleBoost"] / 100.0
+
+    def _measure_all(sz):
+        eff_fsp = cg["letterSpacing"] * scale_x * (sz / max(1.0, float(base_size)))
+        sp_w = max(4.0, (f.width("n n", sz) - 2.0 * f.width("n", sz)) + eff_fsp * 1.15)
+        ws = []
+        for idx, t in enumerate(texts):
+            w_px = f.width_spaced(t, sz, eff_fsp)
+            if idx in kw_indices and kw_scale > 1.0:
+                w_px *= kw_scale
+            ws.append(w_px)
+        return ws, sp_w, eff_fsp
+
+    widths, space_w, eff_fsp = _measure_all(size)
+    lines = cinematic_glow.split_lines(g, widths, space_w, max_w, cg["lineCount"], cg["lineSplitStyle"])
+    widest = max((sum(widths[i] for i in ln) + space_w * max(0, len(ln) - 1)) for ln in lines) if lines else 0.0
+    if widest > max_w and widest > 0:
+        size = max(24, int(size * max_w / widest))
+        widths, space_w, eff_fsp = _measure_all(size)
+
+    line_h = f.em(size) * cg["lineHeight"]
+    cap_shift = f.cap_shift(size)
+    raw_x = st.get("x")
+    anchor_x = float(round(play_w * (max(0.0, min(100.0, float(raw_x))) / 100.0))) if raw_x is not None else play_w / 2.0
+    coords = {}
+    widest_final = 0.0
+    for li, ln in enumerate(lines):
+        ln_w = sum(widths[i] for i in ln) + space_w * max(0, len(ln) - 1)
+        widest_final = max(widest_final, ln_w)
+        mid_y = cap_y - line_h * (len(lines) - 1) / 2.0 + li * line_h
+        cy = mid_y - cap_shift
+        cursor_x = anchor_x - ln_w / 2.0
+        for wi in ln:
+            coords[wi] = (cursor_x + widths[wi] / 2.0, cy)
+            cursor_x += widths[wi] + space_w
+
+    word_starts_ms = [max(0, int(round((w["s"] - start - g_start) * 1000))) for w in g]
+    timings = cinematic_glow.word_timings(word_starts_ms, dur_ms, cg)
+
+    easing = cg["easing"]
+    if easing == "linear":
+        acc_in, acc_out = 1.0, 1.0
+    elif easing == "ease_out":
+        acc_in, acc_out = 0.55, 0.55
+    else:  # ease_in_out
+        acc_in, acc_out = 0.70, 1.45
+
+    sdx, sdy = cinematic_glow.shadow_offset(cg["shadowDistance"] * scale_x, cg["shadowAngle"])
+    drift = cg["verticalDrift"] * scale_x
+    shadow_bgr = rgb_to_ass_bgr(cg["shadowColor"])
+    outline_bgr = rgb_to_ass_bgr(cg["outlineColor"])
+    core_op = cg["coreOpacity"] / 100.0
+    core_alpha_hex = _cg_alpha_hex(core_op)
+    sh_op = cg["shadowOpacity"] / 100.0
+    sh_alpha_hex = _cg_alpha_hex(sh_op)
+    sh_blur = round(cg["shadowBlur"] * scale_x, 1)
+    sh_bord = round(max(3.0 * scale_x, sh_blur * 0.35), 1) if sh_blur > 0 else 0.0
+    out_r = round(cg["outerBloomRadius"] * scale_x, 1)
+    out_bord = round(max(4.0 * scale_x, out_r * 0.32), 1) if out_r > 0 else 0.0
+    in_r = round(cg["innerGlowRadius"] * scale_x, 1)
+    in_bord = round(max(2.0 * scale_x, in_r * 0.45), 1) if in_r > 0 else 0.0
+    mb = round(cg["microBlur"] * scale_x, 1)
+    out_px = round(cg["outline"] * scale_x, 1)
+    bord_core = f"\\bord{out_px}\\3c&H{outline_bgr}&" if out_px > 0 else "\\bord0"
+    init_blur = f"\\blur{mb}" if mb > 0 else "\\blur0"
+
+    ev = []
+    if st["bg"] and lines:
+        ch = f.cap * size / (f.asc + f.desc)
+        bh = line_h * (len(lines) - 1) + ch
+        px, py = size * 0.35, ch * 0.55
+        box = _round_box(anchor_x - widest_final / 2.0 - px, cap_y - bh / 2.0 - py,
+                         anchor_x + widest_final / 2.0 + px, cap_y + bh / 2.0 + py, min(size * 0.22, ch))
+        ev.append(f"Dialogue: 0,{ts_s},{ts_e},Cap,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\fad(120,160)\\c&H{st['bgc']}&\\p1}}{box}{{\\p0}}")
+
+    for i, t_txt in enumerate(texts):
+        cx, cy = coords[i]
+        tm = timings[i]
+        is_kw = i in kw_indices
+
+        sc0 = cg["keywordScaleBoost"] if is_kw else 100
+        if cg["breathingScale"] and cg["breathingStrength"] > 0:
+            sc1 = round(sc0 * (1.0 + cg["breathingStrength"] / 100.0), 1)
+            scale_tags = f"\\fscx{sc0}\\fscy{sc0}\\t(0,{dur_ms},\\fscx{sc1}\\fscy{sc1})"
+        elif sc0 != 100:
+            scale_tags = f"\\fscx{sc0}\\fscy{sc0}"
+        else:
+            scale_tags = ""
+
+        def _pos_tag(px, py):
+            if abs(drift) >= 0.5:
+                return f"\\move({px:.1f},{py + drift:.1f},{px:.1f},{py:.1f},{tm['a0']},{tm['a1']})"
+            return f"\\pos({px:.1f},{py:.1f})"
+
+        core_hex = cg["keywordColor"] if is_kw else st["color_rgb"]
+        core_bgr = rgb_to_ass_bgr(core_hex)
+        if is_kw:
+            if cg["keywordMatchGlow"]:
+                glow_hex = cg["keywordColor"]
+            elif cg["keywordGlowMode"] == "custom":
+                glow_hex = cg["keywordGlowColor"]
+            else:
+                glow_hex = cg["glowColor"]
+        else:
+            glow_hex = cg["glowColor"]
+        glow_bgr = rgb_to_ass_bgr(glow_hex)
+
+        master_glow = ((cg["glowIntensity"] / 100.0) * (cg["glowOpacity"] / 100.0)
+                       * ((cg["keywordGlowBoost"] / 100.0) if is_kw else 1.0))
+        outer_base = cg["outerBloomIntensity"] / 100.0
+        inner_base = cg["innerGlowIntensity"] / 100.0
+        outer_raw = outer_base * master_glow
+        inner_raw = inner_base * master_glow
+
+        common = f"\\an5\\fs{size}\\fsp{eff_fsp:.1f}{fax}{scale_tags}"
+
+        # Layer 0: Dark Ambient Shadow (expanded stroke prevents libass blur washout over video & 4:5 Split Bar)
+        if sh_op > 0.005:
+            sh_fades = _cg_t(tm["a0"], tm["a1"], acc_in, f"\\alpha{sh_alpha_hex}")
+            if tm["has_exit"]:
+                sh_fades += _cg_t(tm["d0"], tm["d1"], acc_out, "\\alpha&HFF&")
+            ev.append(
+                f"Dialogue: 0,{ts_s},{ts_e},Cap,,0,0,0,,{{{common}{_pos_tag(cx + sdx, cy + sdy)}"
+                f"\\bord{sh_bord}\\shad0\\blur{sh_blur}\\1c&H{shadow_bgr}&\\3c&H{shadow_bgr}&\\alpha&HFF&{sh_fades}}}{t_txt}"
+            )
+
+        # Helper to emit a thresholded glow layer (with >100% double-pass amplification)
+        def _emit_glow(layer: int, base_ratio: float, raw_strength: float, radius: float, bord: float, boost_mult: float):
+            if raw_strength <= 0.005 or base_ratio <= 0.005:
+                return
+            passes = [(min(1.0, raw_strength), radius)]
+            if raw_strength > 1.005 or master_glow > 1.005:
+                boost_op = min(1.0, max(raw_strength - 1.0, (master_glow - 1.0) * base_ratio))
+                if boost_op > 0.01:
+                    passes.append((boost_op, round(radius * boost_mult, 1)))
+            for p_op, p_r in passes:
+                p_alpha = _cg_alpha_hex(p_op)
+                g_fades = _cg_t(tm["ga0"], tm["ga1"], acc_in, f"\\alpha{p_alpha}")
+                if tm["has_exit"]:
+                    g_fades += _cg_t(tm["gd0"], tm["gd1"], acc_out, "\\alpha&HFF&")
+                ev.append(
+                    f"Dialogue: {layer},{ts_s},{ts_e},Cap,,0,0,0,,{{{common}{_pos_tag(cx, cy)}"
+                    f"\\bord{bord}\\shad0\\blur{p_r}\\1c&H{glow_bgr}&\\3c&H{glow_bgr}&\\alpha&HFF&{g_fades}}}{t_txt}"
+                )
+
+        # Layer 1: Wide Atmospheric Outer Bloom
+        _emit_glow(1, outer_base, outer_raw, out_r, out_bord, 1.15)
+        # Layer 2: Tight Emissive Inner Glow
+        _emit_glow(2, inner_base, inner_raw, in_r, in_bord, 1.25)
+
+        # Layer 3: Crisp Core Text (with micro-blur pull -> sharp \blur0)
+        in_body = f"\\alpha{core_alpha_hex}" + ("\\blur0" if mb > 0 else "")
+        core_fades = _cg_t(tm["a0"], tm["a1"], acc_in, in_body)
+        if tm["has_exit"]:
+            out_body = "\\alpha&HFF&" + (f"\\blur{mb}" if mb > 0 else "")
+            core_fades += _cg_t(tm["d0"], tm["d1"], acc_out, out_body)
+        ev.append(
+            f"Dialogue: 3,{ts_s},{ts_e},Cap,,0,0,0,,{{{common}{_pos_tag(cx, cy)}"
+            f"{bord_core}\\shad0{init_blur}\\1c&H{core_bgr}&\\alpha&HFF&{core_fades}}}{t_txt}"
+        )
+
+    return ev
+
+
+def _cg_whole_line_events(line_text, g_start, g_end, cap_y, size, f, st, play_w=W, play_h=H, wrap=False) -> list:
+    """4-layer Cinematic Glow fallback for joined scripts (Hindi/Urdu) or non-Latin lines."""
+    cg = cinematic_glow.clean_config(st.get("cg"))
+    scale_x = play_w / float(W)
+    dur_ms = max(100, int(round((g_end - g_start) * 1000)))
+    ts_s, ts_e = _ts(g_start), _ts(g_end)
+    tm = cinematic_glow.word_timings([0], dur_ms, cg)[0]
+    raw_x = st.get("x")
+    cx = float(round(play_w * (max(0.0, min(100.0, float(raw_x))) / 100.0))) if raw_x is not None else play_w / 2.0
+    cy = cap_y - f.cap_shift(size)
+    easing = cg["easing"]
+    acc_in, acc_out = (1.0, 1.0) if easing == "linear" else (0.55, 0.55) if easing == "ease_out" else (0.70, 1.45)
+    sdx, sdy = cinematic_glow.shadow_offset(cg["shadowDistance"] * scale_x, cg["shadowAngle"])
+    shadow_bgr = rgb_to_ass_bgr(cg["shadowColor"])
+    outline_bgr = rgb_to_ass_bgr(cg["outlineColor"])
+    core_bgr = rgb_to_ass_bgr(st["color_rgb"])
+    glow_bgr = rgb_to_ass_bgr(cg["glowColor"])
+    core_alpha_hex = _cg_alpha_hex(cg["coreOpacity"] / 100.0)
+    sh_op = cg["shadowOpacity"] / 100.0
+    sh_alpha_hex = _cg_alpha_hex(sh_op)
+    sh_blur = round(cg["shadowBlur"] * scale_x, 1)
+    sh_bord = round(max(3.0 * scale_x, sh_blur * 0.35), 1) if sh_blur > 0 else 0.0
+    out_r = round(cg["outerBloomRadius"] * scale_x, 1)
+    out_bord = round(max(4.0 * scale_x, out_r * 0.32), 1) if out_r > 0 else 0.0
+    in_r = round(cg["innerGlowRadius"] * scale_x, 1)
+    in_bord = round(max(2.0 * scale_x, in_r * 0.45), 1) if in_r > 0 else 0.0
+    mb = round(cg["microBlur"] * scale_x, 1)
+    out_px = round(cg["outline"] * scale_x, 1)
+    bord_core = f"\\bord{out_px}\\3c&H{outline_bgr}&" if out_px > 0 else "\\bord0"
+    init_blur = f"\\blur{mb}" if mb > 0 else "\\blur0"
+    master_glow = (cg["glowIntensity"] / 100.0) * (cg["glowOpacity"] / 100.0)
+    outer_base = cg["outerBloomIntensity"] / 100.0
+    inner_base = cg["innerGlowIntensity"] / 100.0
+    outer_raw = outer_base * master_glow
+    inner_raw = inner_base * master_glow
+    qtag = "\\q0" if wrap else ""
+    mgn = "60,60,0" if wrap else "0,0,0"
+    common = f"\\an5{qtag}\\fs{size}"
+    ev = []
+    if sh_op > 0.005:
+        sh_fades = _cg_t(tm["a0"], tm["a1"], acc_in, f"\\alpha{sh_alpha_hex}")
+        if tm["has_exit"]:
+            sh_fades += _cg_t(tm["d0"], tm["d1"], acc_out, "\\alpha&HFF&")
+        ev.append(
+            f"Dialogue: 0,{ts_s},{ts_e},Cap,,{mgn},,{{"
+            f"{common}\\pos({cx + sdx:.1f},{cy + sdy:.1f})\\bord{sh_bord}\\shad0\\blur{sh_blur}"
+            f"\\1c&H{shadow_bgr}&\\3c&H{shadow_bgr}&\\alpha&HFF&{sh_fades}}}{line_text}"
+        )
+    for layer, base_ratio, raw_str, rad, bord, mult in (
+        (1, outer_base, outer_raw, out_r, out_bord, 1.15),
+        (2, inner_base, inner_raw, in_r, in_bord, 1.25),
+    ):
+        if raw_str <= 0.005 or base_ratio <= 0.005:
+            continue
+        passes = [(min(1.0, raw_str), rad)]
+        if raw_str > 1.005 or master_glow > 1.005:
+            boost_op = min(1.0, max(raw_str - 1.0, (master_glow - 1.0) * base_ratio))
+            if boost_op > 0.01:
+                passes.append((boost_op, round(rad * mult, 1)))
+        for p_op, p_r in passes:
+            g_fades = _cg_t(tm["ga0"], tm["ga1"], acc_in, f"\\alpha{_cg_alpha_hex(p_op)}")
+            if tm["has_exit"]:
+                g_fades += _cg_t(tm["gd0"], tm["gd1"], acc_out, "\\alpha&HFF&")
+            ev.append(
+                f"Dialogue: {layer},{ts_s},{ts_e},Cap,,{mgn},,{{"
+                f"{common}\\pos({cx:.1f},{cy:.1f})\\bord{bord}\\shad0\\blur{p_r}"
+                f"\\1c&H{glow_bgr}&\\3c&H{glow_bgr}&\\alpha&HFF&{g_fades}}}{line_text}"
+            )
+    in_body = f"\\alpha{core_alpha_hex}" + ("\\blur0" if mb > 0 else "")
+    core_fades = _cg_t(tm["a0"], tm["a1"], acc_in, in_body)
+    if tm["has_exit"]:
+        core_fades += _cg_t(tm["d0"], tm["d1"], acc_out, "\\alpha&HFF&" + (f"\\blur{mb}" if mb > 0 else ""))
+    ev.append(
+        f"Dialogue: 3,{ts_s},{ts_e},Cap,,{mgn},,{{"
+        f"{common}\\pos({cx:.1f},{cy:.1f}){bord_core}\\shad0{init_blur}"
+        f"\\1c&H{core_bgr}&\\alpha&HFF&{core_fades}}}{line_text}"
+    )
+    return ev
+
+
 def _cap_style(cap):
     """A template's caption settings (or an old style name) as what the caption drawing below needs."""
     if not isinstance(cap, dict):
@@ -425,12 +710,15 @@ def _cap_style(cap):
     size = cap["size"]
     pop = cap["pop"] if cap["anim"] == "pop" else 100
     is_neon = cap["anim"] == "neon"
+    is_cg = cap["anim"] == "cinematic_glow"
+    no_base_edge = is_neon or is_cg
     return {"font": cap["font"], "size": size, "base": rgb_to_ass_bgr(cap["color"]), "active": rgb_to_ass_bgr(cap["hi"]),
-            "strong": rgb_to_ass_bgr(cap["key"]), "hi_rgb": cap["hi"],
-            "outline": 0 if is_neon else cap["outline"], "shadow": 0 if is_neon else (4 if cap["shadow"] else 0),
+            "strong": rgb_to_ass_bgr(cap["key"]), "hi_rgb": cap["hi"], "color_rgb": cap["color"],
+            "outline": 0 if no_base_edge else cap["outline"], "shadow": 0 if no_base_edge else (4 if cap["shadow"] else 0),
             "pop": pop, "upper": cap["upper"], "per": cap["per"], "anim": cap["anim"], "bg": cap["bg"], "bgc": rgb_to_ass_bgr(cap["bgc"]),
             "hue_shift": cap["hue_shift"], "two_tone": cap["two_tone"], "glow": cap["glow"],
-            "italic": cap["italic"], "wipe": cap["wipe"]}
+            "italic": cap["italic"], "wipe": cap["wipe"], "x": cap.get("x"), "y": cap.get("y"),
+            "cg": cap.get("cinematicGlow") if is_cg else None}
 
 
 def _round_box(x0, y0, x1, y1, r):
@@ -480,6 +768,24 @@ def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y, not
     """style_name: a template's caption settings (dict), or one of the old style names. script: "ur" or "hi" when the
     captions are in Urdu or Hindi script. places: where the captions go over time, when the layout changes."""
     st = _cap_style(style_name)
+    cg_log = st.get("cg") or {}
+    pos_x_pct = round(float(st["x"]), 1) if st.get("x") is not None else 50.0
+    pos_y_pct = round(float(st["y"]), 1) if st.get("y") is not None else round(float(cap_y) / max(1, play_h) * 100.0, 1)
+    if st["anim"] == "cinematic_glow":
+        print(
+            f"[PeakCut] Caption render: anim={st['anim']} lines={cg_log.get('lineCount', '2')} "
+            f"kw_on={bool(cg_log.get('keywordHighlight', False))} kw_color=#{cg_log.get('keywordColor', '22C55E')} "
+            f"glow={cg_log.get('glowIntensity', 100)}% shadow={cg_log.get('shadowOpacity', 52)}% "
+            f"pos=({pos_x_pct}%,{pos_y_pct}%)",
+            flush=True,
+        )
+    else:
+        print(
+            f"[PeakCut] Caption render: anim={st['anim']} lines=1 kw_on=False "
+            f"kw_color=#{st['color_rgb']} glow={st['glow']}% shadow={100 if st['shadow'] else 0}% "
+            f"pos=({pos_x_pct}%,{pos_y_pct}%)",
+            flush=True,
+        )
     if script in SCRIPT_FONTS:
         name, _f, grow = SCRIPT_FONTS[script]
         st.update(font=name, size=int(st["size"] * grow), upper=False)
@@ -518,7 +824,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     inside = sorted((w for w in inside if w["w"]), key=lambda w: w["s"])
     for i, w in enumerate(inside[:-1]):
         w["e"] = max(w["s"], min(w["e"], inside[i + 1]["s"]))
-    groups = _groups(inside, st["per"], max_chars=28 if st["anim"] == "neon" and st["two_tone"] and st["per"] >= 2 else 16)
+    cg_max_chars = max(48, st["per"] * 10) if st["anim"] == "cinematic_glow" else (28 if st["anim"] == "neon" and st["two_tone"] and st["per"] >= 2 else 16)
+    groups = _groups(inside, st["per"], max_chars=cg_max_chars)
     spots = None
     if places and groups:
         groups, spots = _placed(groups, places, start)
@@ -545,6 +852,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     lit = st["anim"] != "none" and (i == on or (st["anim"] == "fill" and 0 <= i < on))
                     parts.append(f"{{\\c&H{st['active'] if lit else base[i]}&}}{t}")
                 return " ".join(parts)
+            if st["anim"] == "cinematic_glow":
+                ev.extend(_cg_whole_line_events(" ".join(texts), g_start, g_end, cap_y, size, f, st, play_w, play_h))
+                continue
             marks = [max(g_start, x["s"] - start) for x in g] + [g_end]
             if st["anim"] == "none":
                 ev.append(f"Dialogue: 1,{_ts(g_start)},{_ts(g_end)},Cap,,0,0,0,,{{{pos}}}{line(-1)}")
@@ -558,7 +868,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         return head + "\n".join(ev) + "\n"
     for gi, g in enumerate(groups):
         g_start = max(0.0, g[0]["s"] - start)
-        g_end = min(g[-1]["e"] + 0.25, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end) - start
+        tail = max(0.25, st["cg"]["disappearMs"] / 1000.0) if st["anim"] == "cinematic_glow" and st.get("cg") else 0.25
+        g_end = min(g[-1]["e"] + tail, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end, end) - start
         if spots:
             cap_y, until = spots[gi]
             g_end = min(g_end, max(until, g_start + 0.1))
@@ -573,10 +884,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             # they are not placed one by one. The line is drawn whole and centred, in a font the system has for it.
             line = " ".join(texts)
             fs = max(44, min(int(st["size"] * 0.7), int(1500 / max(1, len(line)) * 1.6)))
-            ev.append(f"Dialogue: 1,{_ts(g_start)},{_ts(g_end)},Cap,,60,60,0,,{{\\an5\\pos({W // 2},{cap_y:.0f})\\q0\\fs{fs}}}{line}")
+            if st["anim"] == "cinematic_glow":
+                ev.extend(_cg_whole_line_events(line, g_start, g_end, cap_y, fs, f, st, play_w, play_h, wrap=True))
+            else:
+                ev.append(f"Dialogue: 1,{_ts(g_start)},{_ts(g_end)},Cap,,60,60,0,,{{\\an5\\pos({W // 2},{cap_y:.0f})\\q0\\fs{fs}}}{line}")
             continue
         if st["anim"] == "neon":
             ev.extend(_neon_group_events(g, texts, gi, start, g_start, g_end, cap_y, f, st))
+            continue
+        if st["anim"] == "cinematic_glow":
+            ev.extend(_cg_group_events(g, texts, start, g_start, g_end, cap_y, f, st, strong, play_w, play_h))
             continue
         size = st["size"]
         gap = f.width("n n", size) - 2 * f.width("n", size) + (2 * st["outline"] + 6) * size / st["size"] + (size * 0.2 if st["anim"] == "box" else 0)   # a space, plus room for both outlines
@@ -1049,7 +1366,7 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
             hook_y = H - 380 if cam["by"] == 0 else 300
     places = split.cap_places(podcast) if podcast and look["cap"]["y"] is None else None
     if look["cap"]["y"] is not None:                     # the template puts the captions somewhere of its own
-        cap_y = int(out_h * look["cap"]["y"] / 100)
+        cap_y = round(out_h * look["cap"]["y"] / 100)
     if look["hook"]["y"] is not None:
         hook_y = int(out_h * look["hook"]["y"] / 100)
     info = {"emoji": []}
@@ -1103,13 +1420,16 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
             fc = cam_filter(cam, layout, fg_h, crop, frame)
         else:
             fc = _filter(layout, fg_h, face).replace("[0:v]", "[0:v]" + crop, 1)
-    fc += f"[v0]ass={name}.ass:fontsdir=f[v1]"
+    # Apply logo BEFORE subtitles so captions ALWAYS render as the topmost layer strictly above 4:5 Split Bar & logos.
+    sub_in = "v0"
     logo = extras.get("logo")
     if logo and Path(logo.get("path", "")).is_file():
         args, scale, at = _logo(logo, n, out_w, out_h)
         more += args
-        fc += f";{scale};[{last}][lg]overlay={at}:shortest=1[vl]"
-        last, n = "vl", n + 1
+        fc += f"{scale};[{sub_in}][lg]overlay={at}:shortest=1[vl];"
+        sub_in, n = "vl", n + 1
+    fc += f"[{sub_in}]ass={name}.ass:fontsdir=f[v1]"
+    last = "v1"
     for i, e in enumerate(info["emoji"]):
         png = work / f"{name}.e{i}.png"
         if emoji_png(e["ch"], png, e["size"]):

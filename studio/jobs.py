@@ -141,7 +141,7 @@ def clean_options(options) -> dict:
         elif k == "lang":
             v = v if fetch_model.known(v) else DEFAULTS["lang"]
         elif k == "template":
-            v = str(v)[:12]                      # checked when the video is created (templates.pick)
+            v = str(v)[:32]                      # checked when the video is created (templates.pick)
         elif k == "cap_lang":                    # the captions' language: "" is the language spoken
             v = v if v in brain.CAP_LANGS else ""
         else:                                    # range_start, range_end: seconds into the video
@@ -545,7 +545,7 @@ def request_render(jid, cid, changes: dict):
         if k in changes:
             new[k] = str(changes[k])[:{"hook": 60, "title": 100, "description": 2000}.get(k, 20)]
     if changes.get("template"):                      # made again with another template
-        t = templates.get(str(changes["template"])[:12])
+        t = templates.get(str(changes["template"])[:32])
         if not t:
             raise ValueError("That style isn't there any more. Pick another one.")
         new.update(template=t["id"], look=templates.clean_look(t["look"]), layout=t["look"]["layout"])

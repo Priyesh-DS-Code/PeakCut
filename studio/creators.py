@@ -492,7 +492,7 @@ def _clean(data: dict) -> dict:
         elif k == "quality":
             v = 1080 if str(v) == "1080" else 720
         elif k == "template":
-            v = str(v)[:12]
+            v = str(v)[:32]
             if v and not templates.get(v):
                 raise ValueError("That style isn't there any more. Pick another one.")
         else:
