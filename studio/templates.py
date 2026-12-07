@@ -11,7 +11,7 @@ import secrets
 import threading
 from pathlib import Path
 
-from . import cinematic_glow, config, ctx, framed_split
+from . import cinematic_glow, config, ctx, framed_split, light_sweep
 
 # The fonts a caption can use: the name the renderer knows it by -> the file in studio/fonts
 FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins-Black.ttf", "Anton": "Anton-Regular.ttf",
@@ -19,7 +19,7 @@ FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins
          "Luckiest Guy": "LuckiestGuy-Regular.ttf", "Lilita One": "LilitaOne-Regular.ttf", "Titan One": "TitanOne-Regular.ttf",
          "Permanent Marker": "PermanentMarker-Regular.ttf", "Righteous": "Righteous-Regular.ttf"}
 # how the word being said stands out: grows in its colour, sits in a box of that colour, the said words fill with it, or nothing
-ANIMS = {"pop": "Pop", "box": "Box", "fill": "Fill", "none": "Plain", "neon": "Neon Glow", "cinematic_glow": "Glow Wave"}
+ANIMS = {"pop": "Pop", "box": "Box", "fill": "Fill", "none": "Plain", "neon": "Neon Glow", "cinematic_glow": "Glow Wave", "light_sweep": "Light Sweep"}
 LAYOUTS = ("blur", "zoom", "crop", "left", "right", "fit", "split", "gameplay", "podcast", "framed_split")
 MAX_OWN = 30
 
@@ -54,6 +54,7 @@ BUILTIN = [
     {"id": "b-clean", "name": "Clean", "look": _look(LEGACY["clean"])},
     {"id": "b-neon", "name": "Neon Bloom", "look": _look({"anim": "neon", "font": "Poppins Black", "color": "FFFFFF", "hi": "7CFF2B", "key": "2CF5FF", "outline": 0, "shadow": True, "size": 124, "per": 4, "upper": True, "pop": 100, "y": 50.0, "bg": False, "bgc": "000000", "hue_shift": True, "two_tone": True, "glow": 70, "italic": False, "wipe": False}, layout="crop")},
     {"id": "b-cinematic-glow", "name": "Cinematic Glow", "look": _look(cinematic_glow.default_cap(), layout="crop")},
+    {"id": "b-light-sweep", "name": "Crimson Light Sweep", "look": _look(light_sweep.default_cap(), layout="crop")},
     {"id": "b-box", "name": "Box", "look": _look({"anim": "box", "font": "Poppins Black", "size": 118, "hi": "FF2E63",
                                                   "outline": 0, "shadow": True, "per": 3})},
     {"id": "b-fill", "name": "Fill", "look": _look({"anim": "fill", "font": "Titan One", "size": 112, "hi": "4ADE80",
@@ -110,13 +111,18 @@ def clean_look(raw) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     c = raw.get("cap") if isinstance(raw.get("cap"), dict) else {}
     h = raw.get("hook") if isinstance(raw.get("hook"), dict) else {}
-    raw_anim = cinematic_glow.normalize_anim(c.get("anim"), c)
+    raw_anim = light_sweep.normalize_anim(cinematic_glow.normalize_anim(c.get("anim"), c), c)
     anim = raw_anim if raw_anim in ANIMS else _CAP["anim"]
     is_cg = anim == "cinematic_glow"
+    is_ls = anim == "light_sweep"
     raw_cg = (c.get("cinematicGlow") if isinstance(c.get("cinematicGlow"), dict)
               else c.get("cinematic_glow") if isinstance(c.get("cinematic_glow"), dict)
               else None)
-    cg_clean = cinematic_glow.clean_config(raw_cg) if (is_cg or raw_cg is not None) else None
+    raw_ls = (c.get("lightSweep") if isinstance(c.get("lightSweep"), dict)
+              else c.get("light_sweep") if isinstance(c.get("light_sweep"), dict)
+              else None)
+    cg_clean = cinematic_glow.clean_config(raw_cg) if (is_cg or (raw_cg is not None and not is_ls)) else None
+    ls_clean = light_sweep.clean_config(raw_ls) if (is_ls or (raw_ls is not None and not is_cg)) else None
     if is_cg:
         size_val = _num(c.get("size"), 32, 200, 62)
         if raw_cg is not None and ("maxWords" in raw_cg or "max_words" in raw_cg):
@@ -129,25 +135,42 @@ def clean_look(raw) -> dict:
         else:
             outline_val = _num(c.get("outline"), 0, 6, 0)
             cg_clean["outline"] = float(outline_val)
+    elif is_ls:
+        size_val = _num(c.get("size"), 36, 130, ls_clean["l1Size"])
+        if raw_ls is not None and ("l1Size" in raw_ls or "l1_size" in raw_ls):
+            size_val = ls_clean["l1Size"]
+        else:
+            ls_clean["l1Size"] = size_val
+        if raw_ls is not None and ("maxWords" in raw_ls or "max_words" in raw_ls):
+            per_val = ls_clean["maxWords"]
+        else:
+            per_val = _num(c.get("per"), 3, 10, ls_clean["maxWords"])
+            ls_clean["maxWords"] = per_val
+        outline_val = 0
     else:
         size_val = _num(c.get("size"), 60, 200, _CAP["size"])
         per_val = _num(c.get("per"), 1, 5, _CAP["per"])
         outline_val = _num(c.get("outline"), 0, 14, _CAP["outline"])
     raw_x = c.get("x") if c.get("x") is not None else (c.get("posX") if c.get("posX") is not None else c.get("pos_x"))
     raw_y = c.get("y") if c.get("y") is not None else (c.get("posY") if c.get("posY") is not None else c.get("pos_y"))
+    full_xy = is_cg or is_ls
+    y_val = _pct_full(raw_y) if full_xy else _pct(raw_y)
+    if is_ls and y_val is None:
+        y_val = 61.0
     cap = {"show": bool(c.get("show", True)), "anim": anim,
            "font": c.get("font") if c.get("font") in FONTS else _CAP["font"],
-           "color": _hex(c.get("color"), _CAP["color"]), "hi": _hex(c.get("hi"), _CAP["hi"]),
-           "key": _hex(c.get("key"), _hex(c.get("color"), _CAP["key"])),
+           "color": _hex(c.get("color"), ls_clean["l1Color"] if is_ls else _CAP["color"]),
+           "hi": _hex(c.get("hi"), ls_clean["sweepColor"] if is_ls else _CAP["hi"]),
+           "key": _hex(c.get("key"), ls_clean["l2Color"] if is_ls else _hex(c.get("color"), _CAP["key"])),
            "outline": outline_val, "shadow": bool(c.get("shadow")),
            "size": size_val, "per": per_val,
-           "upper": bool(c.get("upper", _CAP["upper"])),
-           "pop": _num(c.get("pop"), 100, 120, _CAP["pop"]), "y": _pct_full(raw_y) if is_cg else _pct(raw_y),
+           "upper": bool(c.get("upper", (ls_clean["l1Case"] == "upper") if is_ls else _CAP["upper"])),
+           "pop": _num(c.get("pop"), 100, 120, _CAP["pop"]), "y": y_val,
            "bg": bool(c.get("bg")), "bgc": _hex(c.get("bgc"), _CAP["bgc"]),
            "hue_shift": bool(c.get("hue_shift", _CAP["hue_shift"])), "two_tone": bool(c.get("two_tone", _CAP["two_tone"])),
            "glow": _num(c.get("glow"), 0, 100, _CAP["glow"]), "italic": bool(c.get("italic", _CAP["italic"])),
            "wipe": bool(c.get("wipe", _CAP["wipe"]))}
-    if is_cg:
+    if full_xy:
         x_val = _pct_full(raw_x)
         cap["x"] = 50.0 if x_val is None else x_val
     elif raw_x is not None:
@@ -156,6 +179,8 @@ def clean_look(raw) -> dict:
             cap["x"] = x_val
     if cg_clean is not None:
         cap["cinematicGlow"] = cg_clean
+    if ls_clean is not None:
+        cap["lightSweep"] = ls_clean
     hook = {"show": bool(h.get("show", True)), "y": _pct(h.get("y")),
             "font": h.get("font") if h.get("font") in FONTS else _HOOK["font"], "color": _hex(h.get("color"), _HOOK["color"]),
             "bg": bool(h.get("bg", True)), "bgc": _hex(h.get("bgc"), _HOOK["bgc"])}

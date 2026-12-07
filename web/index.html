@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Inter:wght@300&family=Archivo+Black&family=Anton&family=Poppins:wght@800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Inter:wght@300&family=Archivo+Black&family=Anton&family=Poppins:wght@800&family=Cinzel:wght@700&family=Libre+Baskerville:wght@400;700&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --brand:#FF8B33;--brand-press:#F27A1F;--brand-ink:#2A1A12;--brand-soft:#FFF2E8;--brand-line:#FFD9BC;--brand-deep:#A9480A;
@@ -2063,7 +2063,7 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tpe-tabs{margin-bottom:14px}
 .tpe-sec{padding:0 0 16px;margin-bottom:16px;border-bottom:1px solid var(--line)}.tpe-sec:last-child{border-bottom:0}
 .tpe-sec h4{margin:0 0 10px;font-size:13px}
-.tpe-anims,.tpe-lays{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.tpe-lays{grid-template-columns:repeat(3,minmax(0,110px))}
+.tpe-anims,.tpe-lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.tpe-lays{grid-template-columns:repeat(3,minmax(0,110px))}
 .tpe-opt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;min-width:0;transition:border-color .15s ease,background-color .15s ease}
 .tpe-opt:hover{border-color:var(--brand)}.tpe-opt.on{border-color:var(--brand);background:var(--brand-soft)}
 .tpe-opt .tp9{border-radius:6px;max-width:72px}.tpe-opt em{font-style:normal;font-size:12px;font-weight:600}
@@ -2176,6 +2176,12 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .cg-sub{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
 .cg-rng-b{width:60px !important}
 .cg-pos-b{width:96px !important;white-space:nowrap}
+/* Crimson Light Sweep (AE Deep Glow + CC Light Sweep + Chromatic Aberration) live canvas preview */
+.tp9-cap.ls{left:50%;right:auto;width:96%;max-width:96%;transform:translate(-50%,-50%);-webkit-text-stroke:0 !important;text-shadow:none !important;line-height:0;white-space:normal}
+.tp9-cap.ls.drag{cursor:move}
+.tp9-cap.ls .ls-cv{display:block;width:100%;height:auto;pointer-events:none}
+.ls-sel{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);font-size:13px;max-width:220px}
+.ls-sel:focus{border-color:var(--brand);outline:none}
 /* lighter previews; the picker's filter; the preview video list; boxes drawn on the video */
 .tp9-fill{background-size:cover;background-position:center}
 .tp9-fill img{display:none}
@@ -2233,6 +2239,7 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tp9.cps{aspect-ratio:1;border-radius:8px;background-size:cover;background-position:center}
 .tp9.cps .tp9-cap{left:4%;right:4%}
 .tp9.cps .tp9-cap.cg{left:50%;right:auto}
+.tp9.cps .tp9-cap.ls{left:50%;right:auto;width:98%}
 /* schedule cards, compact: time and status across the top, then the picture beside the title and where it goes */
 .sch-card.sch-card{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:3px;padding:5px;border:1px solid var(--line-2);border-radius:9px;background:#fff}
 .sch-card.sch-card:hover{border-color:#CDBFB5}
@@ -6000,11 +6007,616 @@ function cgPhraseData(c, gi, mini = false) {
   const cycleDurMs = activeDurMs + (mini ? 80 : 280);
   return {cg, words, activeDurMs, cycleDurMs};
 }
+// ---- Crimson Light Sweep (AE Deep Glow + CC Light Sweep + Chromatic Aberration) JS twin of studio/light_sweep.py ----
+const LS_L1_DEFAULT_FONT = "Cinzel Bold";
+const LS_L2_DEFAULT_FONT = "Libre Baskerville";
+const LS_EXTRA_FONTS = ["Cinzel Bold", "Libre Baskerville", "Playfair Display", "Georgia Bold", "Georgia", "Times New Roman"];
+const LS_MAX_W = 940;
+const LS_ANIM_ALIASES = new Set(["light_sweep", "lightsweep", "light-sweep", "light sweep", "crimson_light_sweep", "crimson-light-sweep", "crimson light sweep", "crimson_sweep", "crimson-sweep"]);
+const LS_L1_SWATCHES = ["E8141C", "FF1E3C", "F59E0B", "A855F7", "00E5FF", "FFFFFF"];
+const LS_L2_SWATCHES = ["F2F2F2", "FFFFFF", "E5E7EB", "FDE68A", "FDA4AF", "CBD5E1"];
+const LS_SWEEP_SWATCHES = ["FFFFFF", "FFF0F2", "FFE4E6", "FEF3C7", "E0F2FE"];
+const LS_GLOW_SWATCHES = ["FF1620", "FFFFFF", "FF4D5A", "F59E0B", "A855F7", "00E5FF"];
+const LS_SHADOW_SWATCHES = ["000000", "0B0F1A", "18080A", "1E1B4B"];
+const LS_CLAUSE_WORDS = new Set(["and", "but", "or", "so", "because", "that", "than", "when", "while", "if", "then", "until", "before", "after", "where", "which", "who", "yet", "though", "toh", "aur", "par", "lekin", "kyunki", "jab", "tab", "agar"]);
+function lsHex(v, d) {
+  const s = String(v ?? "").trim().replace(/^#/, "").toUpperCase();
+  return /^[0-9A-F]{6}$/.test(s) ? s : d;
+}
+function lsClamp(v, lo, hi, d, dec = 0) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return d;
+  const c = Math.max(lo, Math.min(hi, n));
+  if (dec <= 0) return Math.round(c);
+  const f = 10 ** dec;
+  return Math.round(c * f) / f;
+}
+const LS_SAMPLE_PHRASES = [
+  [{w: "NOTHING", s: 0.00, e: 0.28}, {w: "FEELS", s: 0.30, e: 0.56}, {w: "BETTER", s: 0.58, e: 0.90}, {w: "than", s: 0.94, e: 1.14}, {w: "starting", s: 1.16, e: 1.48}, {w: "at", s: 1.50, e: 1.66}, {w: "the", s: 1.68, e: 1.84}, {w: "bottom", s: 1.86, e: 2.34}],
+  [{w: "EVERY", s: 0.00, e: 0.26}, {w: "SILENT", s: 0.28, e: 0.60}, {w: "NIGHT", s: 0.62, e: 0.92}, {w: "builds", s: 0.96, e: 1.26}, {w: "the", s: 1.28, e: 1.44}, {w: "moment", s: 1.46, e: 1.84}, {w: "they", s: 1.86, e: 2.04}, {w: "watch", s: 2.06, e: 2.42}],
+  [{w: "STAY", s: 0.00, e: 0.26}, {w: "QUIET", s: 0.28, e: 0.60}, {w: "NOW", s: 0.62, e: 0.90}, {w: "let", s: 0.96, e: 1.16}, {w: "the", s: 1.18, e: 1.34}, {w: "results", s: 1.36, e: 1.76}, {w: "speak", s: 1.78, e: 2.26}],
+  [{w: "ONE", s: 0.00, e: 0.24}, {w: "BOLD", s: 0.26, e: 0.56}, {w: "CHOICE", s: 0.58, e: 0.92}, {w: "changes", s: 0.98, e: 1.36}, {w: "everything", s: 1.38, e: 1.84}, {w: "forever", s: 1.86, e: 2.34}],
+];
+function lsNormAnim(cap) {
+  if (!cap || typeof cap !== "object") return "pop";
+  const raw = String(cap.anim || "").trim().toLowerCase();
+  if (LS_ANIM_ALIASES.has(raw)) return "light_sweep";
+  if ((cap.lightSweep || cap.light_sweep) && !raw) return "light_sweep";
+  return cgNormAnim(cap);
+}
+function lsAllFonts() {
+  const seen = new Set(), out = [];
+  for (const f of [...LS_EXTRA_FONTS, ...Object.keys(S.tpl?.fonts || {})]) {
+    if (!seen.has(f)) { seen.add(f); out.push(f); }
+  }
+  return out;
+}
+function defaultLightSweepConfig() {
+  return {
+    l1Font: LS_L1_DEFAULT_FONT, l1Size: 70, l1Case: "upper", l1Spacing: 2.0, l1Color: "E8141C", l1Opacity: 100, l1Bevel: true, l1BevelStrength: 40,
+    l2Font: LS_L2_DEFAULT_FONT, l2Size: 54, l2Case: "lower", l2Spacing: 0.0, l2Color: "F2F2F2", l2Opacity: 100,
+    lineGap: 6, maxWords: 7, splitBalance: "balanced", masterOpacity: 100,
+    l1GlowMatchColor: true, l1GlowColor: "FF1620", l1GlowIntensity: 100, l1GlowOpacity: 68, l1GlowRadius: 32.0,
+    l2GlowMatchColor: true, l2GlowColor: "FFFFFF", l2GlowIntensity: 45, l2GlowOpacity: 32, l2GlowRadius: 14.0,
+    glowThreshold: 62,
+    sweepEnabled: true, sweepColor: "FFFFFF", sweepIntensity: 115, sweepGlowShift: 85, sweepWidth: 32, sweepAngle: -18, sweepMode: "follow_words", sweepDurationMs: 1100,
+    caEnabled: false, caOpacity: 55, caDistance: 2.5, caAngle: 0, caScope: "glow_edges",
+    shadowColor: "000000", shadowOpacity: 74, shadowBlur: 18.0, shadowDistance: 3.0, shadowAngle: 90,
+    l1AppearMs: 180, l2AppearMs: 140, microBlur: 1.5, exitMode: "simultaneous", exitMs: 90, easing: "ease_out",
+  };
+}
+function defaultLightSweepCap() {
+  const cfg = defaultLightSweepConfig();
+  return {
+    show: true, anim: "light_sweep", font: LS_L1_DEFAULT_FONT, color: "E8141C", hi: "FFFFFF", key: "F2F2F2",
+    outline: 0, shadow: false, size: 70, per: 7, upper: true, pop: 100, bg: false, bgc: "000000",
+    x: 50, y: 61, hue_shift: false, two_tone: false, glow: 0, italic: false, wipe: false,
+    lightSweep: cfg,
+  };
+}
+function cleanLightSweepConfig(raw) {
+  const d = defaultLightSweepConfig();
+  if (!raw || typeof raw !== "object") return d;
+  const g = (cKey, sKey, def) => (raw[cKey] !== undefined ? raw[cKey] : (raw[sKey] !== undefined ? raw[sKey] : def));
+  const f1 = String(g("l1Font", "l1_font", d.l1Font) || d.l1Font).trim() || d.l1Font;
+  const f2 = String(g("l2Font", "l2_font", d.l2Font) || d.l2Font).trim() || d.l2Font;
+  const rawL1Case = g("l1Case", "l1_case", undefined);
+  const l1Case = rawL1Case !== undefined
+    ? (["upper", "title", "as_spoken"].includes(rawL1Case) ? rawL1Case : d.l1Case)
+    : (g("l1Upper", "l1_upper", undefined) !== undefined ? (g("l1Upper", "l1_upper", true) ? "upper" : "as_spoken") : d.l1Case);
+  const l2Case = ["lower", "as_spoken", "upper"].includes(g("l2Case", "l2_case", d.l2Case)) ? g("l2Case", "l2_case", d.l2Case) : d.l2Case;
+  const splitBalance = ["balanced", "top_short", "top_long", "pause"].includes(g("splitBalance", "split_balance", d.splitBalance)) ? g("splitBalance", "split_balance", d.splitBalance) : d.splitBalance;
+  const sweepMode = ["follow_words", "continuous", "single_pass", "static"].includes(g("sweepMode", "sweep_mode", d.sweepMode)) ? g("sweepMode", "sweep_mode", d.sweepMode) : d.sweepMode;
+  const caScope = ["glow_edges", "full_text", "sweep_reactive"].includes(g("caScope", "ca_scope", d.caScope)) ? g("caScope", "ca_scope", d.caScope) : d.caScope;
+  const exitMode = ["simultaneous", "ghost_wave", "hard_cut"].includes(g("exitMode", "exit_mode", d.exitMode)) ? g("exitMode", "exit_mode", d.exitMode) : d.exitMode;
+  const easing = ["ease_out", "ease_in_out", "linear"].includes(g("easing", "easing", d.easing)) ? g("easing", "easing", d.easing) : d.easing;
+  return {
+    l1Font: f1, l1Size: lsClamp(g("l1Size", "l1_size", d.l1Size), 36, 130, d.l1Size), l1Case,
+    l1Spacing: lsClamp(g("l1Spacing", "l1_spacing", d.l1Spacing), -2, 20, d.l1Spacing, 1),
+    l1Color: lsHex(g("l1Color", "l1_color", d.l1Color), d.l1Color),
+    l1Opacity: lsClamp(g("l1Opacity", "l1_opacity", d.l1Opacity), 0, 100, d.l1Opacity),
+    l1Bevel: Boolean(g("l1Bevel", "l1_bevel", d.l1Bevel)),
+    l1BevelStrength: lsClamp(g("l1BevelStrength", "l1_bevel_strength", d.l1BevelStrength), 0, 100, d.l1BevelStrength),
+    l2Font: f2, l2Size: lsClamp(g("l2Size", "l2_size", d.l2Size), 28, 110, d.l2Size), l2Case,
+    l2Spacing: lsClamp(g("l2Spacing", "l2_spacing", d.l2Spacing), -2, 16, d.l2Spacing, 1),
+    l2Color: lsHex(g("l2Color", "l2_color", d.l2Color), d.l2Color),
+    l2Opacity: lsClamp(g("l2Opacity", "l2_opacity", d.l2Opacity), 0, 100, d.l2Opacity),
+    lineGap: lsClamp(g("lineGap", "line_gap", d.lineGap), 0, 36, d.lineGap, 1),
+    maxWords: lsClamp(g("maxWords", "max_words", d.maxWords), 3, 10, d.maxWords),
+    splitBalance,
+    masterOpacity: lsClamp(g("masterOpacity", "master_opacity", d.masterOpacity), 0, 100, d.masterOpacity),
+    l1GlowMatchColor: Boolean(g("l1GlowMatchColor", "l1_glow_match_color", d.l1GlowMatchColor)),
+    l1GlowColor: lsHex(g("l1GlowColor", "l1_glow_color", d.l1GlowColor), d.l1GlowColor),
+    l1GlowIntensity: lsClamp(g("l1GlowIntensity", "l1_glow_intensity", d.l1GlowIntensity), 0, 200, d.l1GlowIntensity),
+    l1GlowOpacity: lsClamp(g("l1GlowOpacity", "l1_glow_opacity", d.l1GlowOpacity), 0, 100, d.l1GlowOpacity),
+    l1GlowRadius: lsClamp(g("l1GlowRadius", "l1_glow_radius", d.l1GlowRadius), 0, 65, d.l1GlowRadius, 1),
+    l2GlowMatchColor: Boolean(g("l2GlowMatchColor", "l2_glow_match_color", d.l2GlowMatchColor)),
+    l2GlowColor: lsHex(g("l2GlowColor", "l2_glow_color", d.l2GlowColor), d.l2GlowColor),
+    l2GlowIntensity: lsClamp(g("l2GlowIntensity", "l2_glow_intensity", d.l2GlowIntensity), 0, 150, d.l2GlowIntensity),
+    l2GlowOpacity: lsClamp(g("l2GlowOpacity", "l2_glow_opacity", d.l2GlowOpacity), 0, 100, d.l2GlowOpacity),
+    l2GlowRadius: lsClamp(g("l2GlowRadius", "l2_glow_radius", d.l2GlowRadius), 0, 35, d.l2GlowRadius, 1),
+    glowThreshold: lsClamp(g("glowThreshold", "glow_threshold", d.glowThreshold), 0, 85, d.glowThreshold),
+    sweepEnabled: Boolean(g("sweepEnabled", "sweep_enabled", d.sweepEnabled)),
+    sweepColor: lsHex(g("sweepColor", "sweep_color", d.sweepColor), d.sweepColor),
+    sweepIntensity: lsClamp(g("sweepIntensity", "sweep_intensity", d.sweepIntensity), 0, 180, d.sweepIntensity),
+    sweepGlowShift: lsClamp(g("sweepGlowShift", "sweep_glow_shift", d.sweepGlowShift), 0, 100, d.sweepGlowShift),
+    sweepWidth: lsClamp(g("sweepWidth", "sweep_width", d.sweepWidth), 15, 65, d.sweepWidth),
+    sweepAngle: lsClamp(g("sweepAngle", "sweep_angle", d.sweepAngle), -45, 45, d.sweepAngle),
+    sweepMode,
+    sweepDurationMs: lsClamp(g("sweepDurationMs", "sweep_duration_ms", d.sweepDurationMs), 300, 2500, d.sweepDurationMs),
+    caEnabled: Boolean(g("caEnabled", "ca_enabled", d.caEnabled)),
+    caOpacity: lsClamp(g("caOpacity", "ca_opacity", d.caOpacity), 0, 100, d.caOpacity),
+    caDistance: lsClamp(g("caDistance", "ca_distance", d.caDistance), 0.5, 10, d.caDistance, 1),
+    caAngle: lsClamp(g("caAngle", "ca_angle", d.caAngle), 0, 360, d.caAngle),
+    caScope,
+    shadowColor: lsHex(g("shadowColor", "shadow_color", d.shadowColor), d.shadowColor),
+    shadowOpacity: lsClamp(g("shadowOpacity", "shadow_opacity", d.shadowOpacity), 0, 100, d.shadowOpacity),
+    shadowBlur: lsClamp(g("shadowBlur", "shadow_blur", d.shadowBlur), 0, 45, d.shadowBlur, 1),
+    shadowDistance: lsClamp(g("shadowDistance", "shadow_distance", d.shadowDistance), 0, 30, d.shadowDistance, 1),
+    shadowAngle: lsClamp(g("shadowAngle", "shadow_angle", d.shadowAngle), 0, 360, d.shadowAngle),
+    l1AppearMs: lsClamp(g("l1AppearMs", "l1_appear_ms", d.l1AppearMs), 40, 500, d.l1AppearMs),
+    l2AppearMs: lsClamp(g("l2AppearMs", "l2_appear_ms", d.l2AppearMs), 40, 500, d.l2AppearMs),
+    microBlur: lsClamp(g("microBlur", "micro_blur", d.microBlur), 0, 5, d.microBlur, 1),
+    exitMode,
+    exitMs: lsClamp(g("exitMs", "exit_ms", d.exitMs), 0, 600, d.exitMs),
+    easing,
+  };
+}
+function lsHydrateCap(cap) {
+  if (!cap || typeof cap !== "object") return cap;
+  const norm = lsNormAnim(cap);
+  if (norm === "light_sweep") {
+    cap.anim = "light_sweep";
+    const ls = cleanLightSweepConfig(cap.lightSweep || cap.light_sweep);
+    cap.lightSweep = ls;
+    delete cap.light_sweep;
+    delete cap.cinematicGlow; delete cap.cinematic_glow;
+    cap.per = ls.maxWords;
+    cap.size = ls.l1Size;
+    cap.color = ls.l1Color;
+    cap.font = ls.l1Font;
+    cap.outline = 0;
+    cap.shadow = false;
+    cap.upper = ls.l1Case === "upper";
+    const rawX = cap.x != null ? cap.x : (cap.posX != null ? cap.posX : cap.pos_x);
+    const rawY = cap.y != null ? cap.y : (cap.posY != null ? cap.posY : cap.pos_y);
+    cap.x = rawX != null && isFinite(Number(rawX)) ? Math.max(0, Math.min(100, Math.round(Number(rawX) * 10) / 10)) : 50;
+    cap.y = rawY != null && isFinite(Number(rawY)) ? Math.max(0, Math.min(100, Math.round(Number(rawY) * 10) / 10)) : 61;
+    delete cap.posX; delete cap.posY; delete cap.pos_x; delete cap.pos_y;
+    return cap;
+  }
+  delete cap.lightSweep; delete cap.light_sweep;
+  return cgHydrateCap(cap);
+}
+function lsFormatWord(text, lineIdx, cfg) {
+  const t = String(text || "").replace(/[.,;:]+$/, "").trim();
+  const mode = lineIdx === 0 ? cfg.l1Case : cfg.l2Case;
+  if (mode === "upper") return t.toUpperCase();
+  if (mode === "lower") return t.toLowerCase();
+  if (mode === "title") return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : t;
+  return t;
+}
+function lsSplitTwoLines(words, l1W, l2W, sp1, sp2, maxW, balance = "balanced") {
+  const n = words.length;
+  if (n === 0) return [];
+  if (n === 1) return [[0]];
+  const spanW = (ws, sp, a, b) => {
+    const cnt = b - a;
+    if (cnt <= 0) return 0;
+    let s = 0; for (let i = a; i < b; i++) s += ws[i];
+    return s + sp * (cnt - 1);
+  };
+  const bScores = new Array(n).fill(0);
+  for (let c = 1; c < n; c++) {
+    const pw = words[c - 1], cw = words[c];
+    let s = 0;
+    if (pw && cw && typeof pw === "object" && typeof cw === "object" && "e" in pw && "s" in cw) {
+      s += Math.min(Math.max(0, Number(cw.s) - Number(pw.e)), 1) * 600;
+    }
+    const ptxt = String(typeof pw === "object" ? pw.w : pw).trim();
+    const ctxt = String(typeof cw === "object" ? cw.w : cw).toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
+    if (/[.?!]$/.test(ptxt)) s += 360;
+    else if (/[,;:—-]$/.test(ptxt)) s += 260;
+    if (LS_CLAUSE_WORDS.has(ctxt)) s += 140;
+    bScores[c] = s;
+  }
+  let bestCost = null, bestCut = 1;
+  for (let c = 1; c < n; c++) {
+    const w1 = spanW(l1W, sp1, 0, c), w2 = spanW(l2W, sp2, c, n);
+    const over = (Math.max(0, w1 - maxW) + Math.max(0, w2 - maxW)) * 12;
+    const tot = Math.max(1, w1 + w2), wr = w1 / tot, cr = c / n;
+    let cost;
+    if (balance === "top_short") {
+      const inv = w1 > w2 * 1.04 ? 450 : 0;
+      cost = over + Math.abs(wr - 0.36) * 1000 + Math.abs(cr - 0.36) * 320 + inv - bScores[c] * 0.25;
+    } else if (balance === "top_long") {
+      const inv = w2 > w1 * 1.04 ? 450 : 0;
+      cost = over + Math.abs(wr - 0.64) * 1000 + Math.abs(cr - 0.64) * 320 + inv - bScores[c] * 0.25;
+    } else if (balance === "pause") {
+      cost = over + Math.max(w1, w2) + Math.abs(w1 - w2) * 0.35 - bScores[c];
+    } else {
+      cost = over + Math.max(w1, w2) + Math.abs(w1 - w2) * 0.55 - bScores[c] * 0.2;
+    }
+    if (bestCost === null || cost < bestCost) { bestCost = cost; bestCut = c; }
+  }
+  return [Array.from({length: bestCut}, (_, i) => i), Array.from({length: n - bestCut}, (_, i) => bestCut + i)];
+}
+function lsShadowOffset(dist, angDeg) {
+  const d = Math.max(0, Number(dist) || 0);
+  if (d <= 0.001) return [0, 0];
+  const r = (Number(angDeg) || 0) * Math.PI / 180;
+  return [Math.round(d * Math.cos(r) * 100) / 100, Math.round(d * Math.sin(r) * 100) / 100];
+}
+function lsCaOffset(dist, angDeg) {
+  const d = Math.max(0, Number(dist) || 0);
+  const r = (Number(angDeg) || 0) * Math.PI / 180;
+  return [Math.round(d * Math.cos(r) * 100) / 100, Math.round(d * Math.sin(r) * 100) / 100];
+}
+function lsEase(t, mode = "ease_out") {
+  const x = Math.max(0, Math.min(1, Number(t) || 0));
+  if (mode === "linear") return x;
+  if (mode === "ease_in_out") return x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
+  return 1 - (1 - x) ** 2;
+}
+function lsWordTimings(wordStartsMs, lineIndices, durMs, cfg) {
+  const n = wordStartsMs.length;
+  durMs = Math.max(120, Math.round(durMs));
+  if (n === 0) return [];
+  const l1App = Math.round(cfg.l1AppearMs ?? 180), l2App = Math.round(cfg.l2AppearMs ?? 140);
+  const exitMode = cfg.exitMode || "simultaneous", exitCfg = Math.round(cfg.exitMs ?? 90);
+  const thresh = Math.max(0, Math.min(0.85, (cfg.glowThreshold ?? 62) / 100));
+  const extFrac = Math.max(0.18, Math.min(1, 1 - thresh * (0.55 / 0.62)));
+  const appears = [];
+  for (let i = 0; i < n; i++) {
+    const ln = i < lineIndices.length ? lineIndices[i] : 0;
+    const appCfg = ln === 0 ? l1App : l2App;
+    const a0 = Math.max(0, Math.min(durMs - 40, Math.round(wordStartsMs[i])));
+    const maxApp = Math.max(20, Math.floor((durMs - a0) / 2));
+    const app = Math.max(20, Math.min(appCfg, maxApp));
+    let a1 = Math.min(durMs - 8, a0 + app);
+    if (a1 <= a0) a1 = Math.min(durMs, a0 + 10);
+    appears.push([a0, a1, ln]);
+  }
+  if (exitMode === "hard_cut" || exitCfg <= 0) {
+    return appears.map(([a0, a1, ln]) => {
+      const ga0 = Math.min(a1 - 1, a0 + Math.round((a1 - a0) * thresh));
+      return {a0, a1, ga0, ga1: Math.max(ga0 + 1, a1), d0: durMs, d1: durMs, gd0: durMs, gd1: durMs, has_exit: false, line: ln};
+    });
+  }
+  const earliestEnd = appears[0][1];
+  const maxExit = Math.max(30, durMs - earliestEnd);
+  const sweepMs = Math.max(30, Math.min(exitCfg, maxExit));
+  const sweepStart = Math.max(0, durMs - sweepMs);
+  const overlap = 0.55;
+  const wordExitMs = (n === 1 || exitMode === "simultaneous") ? sweepMs : Math.max(30, Math.min(sweepMs, sweepMs / Math.max(1, n - (n - 1) * overlap)));
+  return appears.map(([a0, a1, ln], idx) => {
+    const rank = (n === 1 || exitMode === "simultaneous") ? 0 : idx / (n - 1);
+    const rawD0 = sweepStart + rank * Math.max(0, sweepMs - wordExitMs);
+    let d0 = Math.max(a1, Math.round(rawD0)), d1 = Math.min(durMs, Math.round(rawD0 + wordExitMs));
+    let has_exit = d1 > d0 + 4;
+    if (!has_exit) {
+      if (durMs - a1 >= 20) { d0 = a1; d1 = durMs; has_exit = true; } else { d0 = durMs; d1 = durMs; }
+    }
+    const ga0 = Math.min(a1 - 1, a0 + Math.round((a1 - a0) * thresh)), ga1 = Math.max(ga0 + 1, a1);
+    const gd0 = d0, gd1 = has_exit ? Math.min(d1, Math.max(d0 + 1, d0 + Math.round((d1 - d0) * extFrac))) : d1;
+    return {a0, a1, ga0, ga1, d0, d1, gd0, gd1, has_exit, line: ln};
+  });
+}
+function lsEvalWordState(tm, elapsedMs, durMs, easing) {
+  let coreP = 0, glowP = 0;
+  if (elapsedMs < tm.a0) coreP = 0;
+  else if (elapsedMs < tm.a1) coreP = lsEase((elapsedMs - tm.a0) / Math.max(1, tm.a1 - tm.a0), easing);
+  else if (!tm.has_exit) coreP = elapsedMs <= durMs ? 1 : 0;
+  else if (elapsedMs < tm.d0) coreP = 1;
+  else if (elapsedMs < tm.d1) coreP = 1 - lsEase((elapsedMs - tm.d0) / Math.max(1, tm.d1 - tm.d0), easing);
+  else coreP = 0;
+  if (elapsedMs < tm.ga0) glowP = 0;
+  else if (elapsedMs < tm.ga1) glowP = lsEase((elapsedMs - tm.ga0) / Math.max(1, tm.ga1 - tm.ga0), easing);
+  else if (!tm.has_exit) glowP = elapsedMs <= durMs ? 1 : 0;
+  else if (elapsedMs < tm.gd0) glowP = 1;
+  else if (elapsedMs < tm.gd1) glowP = 1 - lsEase((elapsedMs - tm.gd0) / Math.max(1, tm.gd1 - tm.gd0), easing);
+  else glowP = 0;
+  return [coreP, glowP];
+}
+function lsSweepCenterU(elapsedMs, l1StartsMs, l1EndMs, durMs, cfg) {
+  const mode = cfg.sweepMode || "follow_words";
+  const swDur = Math.max(300, Number(cfg.sweepDurationMs) || 1100);
+  if (mode === "static") return 0.50;
+  if (mode === "continuous") return -0.25 + 1.50 * ((elapsedMs % swDur) / swDur);
+  if (mode === "single_pass") return -0.25 + 1.50 * lsEase(Math.max(0, Math.min(1, elapsedMs / swDur)), "ease_in_out");
+  if (!l1StartsMs || !l1StartsMs.length) return 0.50;
+  const t0 = Number(l1StartsMs[0]), t1 = Math.max(t0 + 250, Number(l1EndMs), t0 + swDur * 0.72);
+  if (elapsedMs <= t0) return 0.08;
+  if (elapsedMs <= t1) return 0.08 + 0.84 * lsEase((elapsedMs - t0) / Math.max(1, t1 - t0), "ease_out");
+  const extra = (elapsedMs - t1) / Math.max(400, swDur * 1.35);
+  return 0.92 - 0.42 * Math.min(1, extra);
+}
+function lsPhraseData(c, gi, mini = false) {
+  const ls = cleanLightSweepConfig(c.lightSweep || c.light_sweep);
+  const count = mini ? Math.min(6, ls.maxWords) : ls.maxWords;
+  const base = LS_SAMPLE_PHRASES[Math.abs(gi || 0) % LS_SAMPLE_PHRASES.length];
+  const words = base.slice(0, count);
+  const lastE = words[words.length - 1]?.e || 2.2;
+  const activeDurMs = Math.round((lastE + Math.max(0.28, ls.exitMs / 1000 + 0.16)) * 1000);
+  const cycleDurMs = activeDurMs + (mini ? 60 : 220);
+  return {ls, words, activeDurMs, cycleDurMs};
+}
+function lsFontCss(name, px, isLine2 = false) {
+  const n = String(name || "").trim();
+  if (n === "Cinzel Bold") return `700 ${px}px "Cinzel", Georgia, "Times New Roman", serif`;
+  if (n === "Libre Baskerville") return `400 ${px}px "Libre Baskerville", Georgia, "Times New Roman", serif`;
+  if (n === "Playfair Display") return `${isLine2 ? 400 : 700} ${px}px "Playfair Display", Georgia, serif`;
+  if (n === "Georgia Bold") return `700 ${px}px Georgia, "Times New Roman", serif`;
+  if (n === "Georgia") return `400 ${px}px Georgia, "Times New Roman", serif`;
+  if (n === "Times New Roman") return `${isLine2 ? 400 : 700} ${px}px "Times New Roman", Georgia, serif`;
+  return `${isLine2 ? 400 : 700} ${px}px "pcf ${n}", Georgia, sans-serif`;
+}
+function lsGlowHex(hex, matchColor) {
+  if (!matchColor) return hex;
+  const h = lsHex(hex, "FFFFFF");
+  if (h === "E8141C") return "FF1620";
+  if (h === "F2F2F2") return "FFFFFF";
+  return h;
+}
+function lsScratch(key, w, h) {
+  window._lsBufs ||= {};
+  let cv = window._lsBufs[key];
+  if (!cv) { cv = document.createElement("canvas"); window._lsBufs[key] = cv; }
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return cv;
+}
+function lsMeasureSpaced(ctx, text, sp) {
+  if (!text) return 0;
+  let w = ctx.measureText(text).width;
+  if (Math.abs(sp) >= 0.05 && text.length > 1) w += sp * (text.length - 1);
+  return Math.max(1, w);
+}
+function lsDrawSpaced(ctx, text, x, y, sp) {
+  if (Math.abs(sp) < 0.05 || text.length <= 1) { ctx.fillText(text, x, y); return; }
+  let cx = x;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + sp;
+  }
+}
+function lsRenderCanvas(canvas, c, elapsedMs, gi = 0, mini = false, z = 1) {
+  if (!canvas || !c) return;
+  const ctx = canvas.getContext("2d"); if (!ctx) return;
+  const cw = mini ? 300 : 540, ch = mini ? 156 : 240;
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  ctx.clearRect(0, 0, cw, ch);
+
+  const {ls, words, activeDurMs} = lsPhraseData(c, gi, mini);
+  const masterOp = ls.masterOpacity / 100;
+  if (masterOp <= 0.002) return;
+
+  const scale = (cw / 1040) * (mini ? Math.max(1.05, Math.min(1.45, z)) : 1);
+  const maxW = cw * 0.90;
+  let s1 = Math.max(14, ls.l1Size * scale), s2 = Math.max(11, ls.l2Size * scale);
+  let sp1 = ls.l1Spacing * scale, sp2 = ls.l2Spacing * scale;
+
+  const l1Texts = words.map(w => lsFormatWord(w.w, 0, ls));
+  const l2Texts = words.map(w => lsFormatWord(w.w, 1, ls));
+
+  const measurePair = () => {
+    ctx.font = lsFontCss(ls.l1Font, s1, false);
+    const w1s = l1Texts.map(t => lsMeasureSpaced(ctx, t, sp1));
+    const g1 = Math.max(3, ctx.measureText(" ").width + sp1 * 0.85);
+    ctx.font = lsFontCss(ls.l2Font, s2, true);
+    const w2s = l2Texts.map(t => lsMeasureSpaced(ctx, t, sp2));
+    const g2 = Math.max(3, ctx.measureText(" ").width + sp2 * 0.85);
+    return {w1s, g1, w2s, g2};
+  };
+  let m = measurePair();
+  const lines = lsSplitTwoLines(words, m.w1s, m.w2s, m.g1, m.g2, maxW, ls.splitBalance);
+  const lnW = (idxs, ws, gp) => idxs.length ? idxs.reduce((a, i) => a + ws[i], 0) + gp * (idxs.length - 1) : 0;
+  let wL1 = lines[0] ? lnW(lines[0], m.w1s, m.g1) : 0;
+  let wL2 = lines[1] ? lnW(lines[1], m.w2s, m.g2) : 0;
+  const widest = Math.max(wL1, wL2);
+  if (widest > maxW && widest > 0) {
+    const sh = maxW / widest;
+    s1 = Math.max(12, s1 * sh); s2 = Math.max(10, s2 * sh); sp1 *= sh; sp2 *= sh;
+    m = measurePair();
+    wL1 = lines[0] ? lnW(lines[0], m.w1s, m.g1) : 0;
+    wL2 = lines[1] ? lnW(lines[1], m.w2s, m.g2) : 0;
+  }
+
+  const lineIndices = new Array(words.length).fill(0);
+  lines.forEach((ln, li) => ln.forEach(wi => { lineIndices[wi] = li; }));
+  const startsMs = words.map(w => Math.round(w.s * 1000));
+  const timings = lsWordTimings(startsMs, lineIndices, activeDurMs, ls);
+  const l1Idxs = lines[0] || [];
+  const l1Starts = l1Idxs.map(i => startsMs[i]);
+  const l1EndMs = l1Idxs.reduce((mx, i) => Math.max(mx, timings[i]?.a1 || 0), activeDurMs * 0.5);
+
+  const vGap = ls.lineGap * scale;
+  const h1 = s1 * 1.02, h2 = s2 * 1.02;
+  const totalH = h1 + (lines.length >= 2 ? vGap + h2 : 0);
+  const cyMid = ch / 2, topY = cyMid - totalH / 2;
+  const y1 = topY + h1 * 0.52;
+  const y2 = topY + h1 + vGap + h2 * 0.52;
+  const l1X0 = (cw - wL1) / 2, l1X1 = l1X0 + wL1;
+
+  // Build pre-locked word layout records
+  const placed = [];
+  lines.forEach((ln, li) => {
+    const isL1 = li === 0;
+    const ws = isL1 ? m.w1s : m.w2s, gp = isL1 ? m.g1 : m.g2;
+    let cx = (cw - (isL1 ? wL1 : wL2)) / 2;
+    const yy = isL1 ? y1 : y2;
+    for (const wi of ln) {
+      const [coreP, glowP] = lsEvalWordState(timings[wi], elapsedMs, activeDurMs, ls.easing);
+      placed.push({wi, li, isL1, txt: isL1 ? l1Texts[wi] : l2Texts[wi], x: cx, y: yy, coreP, glowP});
+      cx += ws[wi] + gp;
+    }
+  });
+
+  const l1Op = (ls.l1Opacity / 100) * masterOp, l2Op = (ls.l2Opacity / 100) * masterOp;
+  const shOp = (ls.shadowOpacity / 100) * masterOp;
+  const [sdx, sdy] = lsShadowOffset(ls.shadowDistance * scale, ls.shadowAngle);
+  const sweepOn = !!ls.sweepEnabled && ls.sweepIntensity > 0;
+  const uC = sweepOn ? lsSweepCenterU(elapsedMs, l1Starts, l1EndMs, activeDurMs, ls) : 0.5;
+  const beamCx = l1X0 + uC * Math.max(16, l1X1 - l1X0);
+  const beamHalf = Math.max(14, (ls.sweepWidth / 100) * Math.max(30, wL1) * 0.58);
+  const angRad = (ls.sweepAngle || -18) * Math.PI / 180;
+  const l1GlowHex = lsGlowHex(ls.l1GlowMatchColor ? ls.l1Color : ls.l1GlowColor, ls.l1GlowMatchColor);
+  const l2GlowHex = lsGlowHex(ls.l2GlowMatchColor ? ls.l2Color : ls.l2GlowColor, ls.l2GlowMatchColor);
+
+  const drawWordsTo = (tctx, filterFn, color, alphaFn, blurPx = 0, ox = 0, oy = 0) => {
+    tctx.save();
+    tctx.textAlign = "left"; tctx.textBaseline = "middle";
+    if (blurPx > 0.15) tctx.filter = `blur(${blurPx.toFixed(1)}px)`;
+    tctx.fillStyle = color;
+    for (const p of placed) {
+      if (!filterFn(p)) continue;
+      const a = alphaFn(p);
+      if (a <= 0.004) continue;
+      tctx.globalAlpha = Math.max(0, Math.min(1, a));
+      tctx.font = lsFontCss(p.isL1 ? ls.l1Font : ls.l2Font, p.isL1 ? s1 : s2, !p.isL1);
+      lsDrawSpaced(tctx, p.txt, p.x + ox, p.y + oy, p.isL1 ? sp1 : sp2);
+    }
+    tctx.restore();
+  };
+
+  // 1. Unified Soft Black Ambient Shadow (bottom-most)
+  if (shOp > 0.004) {
+    drawWordsTo(ctx, () => true, "#" + ls.shadowColor, p => p.coreP * shOp * ((p.isL1 ? ls.l1Opacity : ls.l2Opacity) / 100), ls.shadowBlur * scale * 0.65, sdx, sdy);
+  }
+
+  // Optional Chromatic Aberration helper
+  const caOn = !!ls.caEnabled && ls.caOpacity > 0 && ls.caDistance >= 0.4;
+  const [cdx, cdy] = caOn ? lsCaOffset(ls.caDistance * scale, ls.caAngle) : [0, 0];
+  const caAlpha = (ls.caOpacity / 100) * masterOp;
+  const drawCA = (blurPx, weight) => {
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    const ox = Math.abs(cdx) < 0.6 && Math.abs(cdy) < 0.6 ? 1.2 : cdx;
+    drawWordsTo(ctx, () => true, "#FF1E3C", p => p.coreP * weight * 0.72, blurPx, -ox, -cdy);
+    drawWordsTo(ctx, () => true, "#00E5FF", p => p.coreP * weight * 0.72, blurPx, ox, cdy);
+    ctx.restore();
+  };
+
+  // 2. Optional Chromatic Aberration Fringe (Glow & Edges / Sweep-Reactive)
+  if (caOn && (ls.caScope === "glow_edges" || ls.caScope === "sweep_reactive")) {
+    drawCA(Math.max(1.2, 2.4 * scale), caAlpha * (ls.caScope === "sweep_reactive" ? 0.72 : 0.85));
+  }
+
+  // 3. Multi-Pass Inverse-Square Deep Glow
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const l1GStr = (ls.l1GlowIntensity / 100) * (ls.l1GlowOpacity / 100) * l1Op;
+  const l1Rad = ls.l1GlowRadius * scale;
+  if (l1GStr > 0.004 && l1Rad > 0.3) {
+    drawWordsTo(ctx, p => p.isL1, "#" + l1GlowHex, p => p.glowP * l1GStr * 0.30, l1Rad * 1.12);
+    drawWordsTo(ctx, p => p.isL1, "#" + l1GlowHex, p => p.glowP * l1GStr * 0.62, l1Rad * 0.50);
+    drawWordsTo(ctx, p => p.isL1, "#" + l1GlowHex, p => p.glowP * l1GStr * 0.88, Math.max(1.5, l1Rad * 0.16));
+    // Sweep-Driven Localized White Inner Glow & Halo Shift on Line 1
+    if (sweepOn && ls.sweepGlowShift > 0) {
+      const shCv = lsScratch("ls_sh", cw, ch), shCtx = shCv.getContext("2d");
+      shCtx.clearRect(0, 0, cw, ch);
+      const shiftW = (ls.sweepGlowShift / 100) * Math.min(1.5, ls.sweepIntensity / 100);
+      drawWordsTo(shCtx, p => p.isL1, "#FFF4F5", p => p.glowP * l1GStr * shiftW * 1.05, Math.max(2, l1Rad * 0.24));
+      drawWordsTo(shCtx, p => p.isL1, "#FFF4F5", p => p.glowP * l1GStr * shiftW * 0.48, l1Rad * 0.54);
+      shCtx.save();
+      shCtx.globalCompositeOperation = "destination-in";
+      const dx = Math.cos(angRad) * beamHalf * 1.15, dy = Math.sin(angRad) * beamHalf * 1.15;
+      const g = shCtx.createLinearGradient(beamCx - dx, y1 - dy, beamCx + dx, y1 + dy);
+      g.addColorStop(0, "rgba(255,255,255,0)");
+      g.addColorStop(0.28, "rgba(255,255,255,0.45)");
+      g.addColorStop(0.5, "rgba(255,255,255,1)");
+      g.addColorStop(0.72, "rgba(255,255,255,0.45)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      shCtx.fillStyle = g;
+      shCtx.fillRect(0, 0, cw, ch);
+      shCtx.restore();
+      ctx.drawImage(shCv, 0, 0);
+    }
+  }
+  const l2GStr = (ls.l2GlowIntensity / 100) * (ls.l2GlowOpacity / 100) * l2Op;
+  const l2Rad = ls.l2GlowRadius * scale;
+  if (l2GStr > 0.004 && l2Rad > 0.3) {
+    drawWordsTo(ctx, p => !p.isL1, "#" + l2GlowHex, p => p.glowP * l2GStr * 0.48, l2Rad * 0.62);
+    drawWordsTo(ctx, p => !p.isL1, "#" + l2GlowHex, p => p.glowP * l2GStr * 0.78, Math.max(1.2, l2Rad * 0.20));
+  }
+  ctx.restore();
+
+  // 4. Line 1 Base Crimson Fill + Sculpted 3D Bevel + Strictly Clipped Dynamic Light Sweep
+  if (l1Op > 0.004) {
+    const l1Cv = lsScratch("ls_l1", cw, ch), l1Ctx = l1Cv.getContext("2d");
+    l1Ctx.clearRect(0, 0, cw, ch);
+    l1Ctx.save();
+    l1Ctx.textAlign = "left"; l1Ctx.textBaseline = "middle";
+    l1Ctx.fillStyle = "#" + ls.l1Color;
+    for (const p of placed) {
+      if (!p.isL1 || p.coreP <= 0.004) continue;
+      l1Ctx.globalAlpha = Math.min(1, p.coreP * l1Op);
+      const mb = ls.microBlur > 0 && p.coreP < 0.99 ? ls.microBlur * (1 - p.coreP) * scale : 0;
+      l1Ctx.filter = mb > 0.15 ? `blur(${mb.toFixed(1)}px)` : "none";
+      l1Ctx.font = lsFontCss(ls.l1Font, s1, false);
+      lsDrawSpaced(l1Ctx, p.txt, p.x, p.y, sp1);
+    }
+    l1Ctx.filter = "none";
+    l1Ctx.restore();
+
+    // Sculpted subtle directional bevel clipped inside Line 1 glyphs
+    if (ls.l1Bevel && ls.l1BevelStrength > 0) {
+      const bs = (ls.l1BevelStrength / 100) * 0.42;
+      l1Ctx.save();
+      l1Ctx.globalCompositeOperation = "source-atop";
+      const bg = l1Ctx.createLinearGradient(0, y1 - s1 * 0.55, 0, y1 + s1 * 0.55);
+      bg.addColorStop(0, `rgba(255,192,196,${(bs * 0.75).toFixed(3)})`);
+      bg.addColorStop(0.35, "rgba(255,255,255,0)");
+      bg.addColorStop(0.70, "rgba(0,0,0,0)");
+      bg.addColorStop(1, `rgba(55,4,8,${(bs * 0.85).toFixed(3)})`);
+      l1Ctx.fillStyle = bg;
+      l1Ctx.fillRect(0, 0, cw, ch);
+      l1Ctx.restore();
+    }
+
+    // Strictly clipped angled Light Sweep beam inside Line 1 glyphs (#E8141C -> #FFB6BA -> #FFFFFF peak)
+    if (sweepOn) {
+      const si = Math.min(1.8, ls.sweepIntensity / 100);
+      const dx = Math.cos(angRad) * beamHalf, dy = Math.sin(angRad) * beamHalf;
+      l1Ctx.save();
+      l1Ctx.globalCompositeOperation = "source-atop";
+      const sg = l1Ctx.createLinearGradient(beamCx - dx, y1 - dy, beamCx + dx, y1 + dy);
+      const swRgb = hexToRgbTuple(ls.sweepColor);
+      sg.addColorStop(0.00, "rgba(255,182,186,0)");
+      sg.addColorStop(0.24, `rgba(255,182,186,${Math.min(0.95, 0.52 * si).toFixed(3)})`);
+      sg.addColorStop(0.42, `rgba(${swRgb},${Math.min(1, 0.88 * si).toFixed(3)})`);
+      sg.addColorStop(0.50, `rgba(${swRgb},${Math.min(1, 1.00 * si).toFixed(3)})`);
+      sg.addColorStop(0.58, `rgba(${swRgb},${Math.min(1, 0.88 * si).toFixed(3)})`);
+      sg.addColorStop(0.76, `rgba(255,182,186,${Math.min(0.95, 0.52 * si).toFixed(3)})`);
+      sg.addColorStop(1.00, "rgba(255,182,186,0)");
+      l1Ctx.fillStyle = sg;
+      l1Ctx.fillRect(0, 0, cw, ch);
+      l1Ctx.restore();
+    }
+    ctx.drawImage(l1Cv, 0, 0);
+  }
+
+  // 5. Line 2 Crisp Off-White Editorial Serif Fill (zero light sweep, zero red bleed)
+  if (l2Op > 0.004) {
+    drawWordsTo(ctx, p => !p.isL1, "#" + ls.l2Color, p => p.coreP * l2Op, 0);
+  }
+
+  // 6. Optional Full-Text Chromatic Aberration pass
+  if (caOn && ls.caScope === "full_text") {
+    drawCA(0.6, caAlpha * 0.90);
+  }
+}
+function lsPaintAll(root = document) {
+  const T = performance.now();
+  root.querySelectorAll(".tp9-cap.ls .ls-cv").forEach(cv => {
+    const capEl = cv.closest(".tp9-cap.ls"), tp9 = cv.closest(".tp9");
+    if (!capEl) return;
+    const playKey = tp9?.dataset.play;
+    let look = playKey === "edit" ? S.tplEdit?.look : (playKey ? S.tplPlay[playKey] : null);
+    if (!look && capEl.dataset.lsCfg) {
+      try { look = {cap: JSON.parse(capEl.dataset.lsCfg)}; } catch {}
+    }
+    if (!look?.cap) return;
+    const mini = capEl.dataset.lsM === "1", z = Number(capEl.dataset.lsZ) || 1;
+    const {cycleDurMs, activeDurMs} = lsPhraseData(look.cap, 0, mini);
+    const gi = capEl.dataset.lsStatic === "1" ? 0 : Math.floor(T / cycleDurMs);
+    const elapsedMs = capEl.dataset.lsStatic === "1" ? Math.round(activeDurMs * 0.56) : (T - gi * cycleDurMs);
+    lsRenderCanvas(cv, look.cap, elapsedMs, gi, mini, z);
+  });
+}
+if (document.fonts?.ready) document.fonts.ready.then(() => lsPaintAll());
 function tplCap(look, o = {}) {
   if (look.cap.show === false) return "";
   const c = look.cap, g = tplGeo(look), outH = g.outH || 1920, capY = c.y != null ? c.y * outH / 100 : g.cap;
   const z = look._zoom || 1;
-  const animKind = cgNormAnim(c);
+  const animKind = lsNormAnim(c);
+  if (animKind === "light_sweep") {
+    const capX = c.x != null ? Math.max(0, Math.min(100, Number(c.x))) : 50;
+    const capYVal = c.y != null ? Math.max(0, Math.min(100, Number(c.y))) : (capY / outH * 100);
+    const cls = ["tp9-cap ls", o.edit ? "drag" : ""].filter(Boolean).join(" ");
+    const isStatic = !o.play;
+    const cfgAttr = isStatic ? ` data-ls-cfg="${esc(JSON.stringify(c))}" data-ls-static="1"` : "";
+    return `<div class="${cls}" data-drag="cap" data-name="Captions" data-ls-z="${z.toFixed(3)}"${o.mini ? ' data-ls-m="1"' : ""}${o.group != null ? ` data-g="${o.group}"` : ""}${cfgAttr} style="left:${capX.toFixed(2)}%;top:${capYVal.toFixed(2)}%"><canvas class="ls-cv" width="${o.mini ? 300 : 540}" height="${o.mini ? 156 : 240}"></canvas></div>`;
+  }
   if (animKind === "cinematic_glow") {
     const gi = o.group != null ? o.group : 0;
     const {cg, words} = cgPhraseData(c, gi, !!o.mini);
@@ -6208,7 +6820,10 @@ function tplPrev(look, o = {}) {
   const hook = h.show ? `<div class="tp9-hook${o.edit ? " drag" : ""}" data-drag="hook" data-name="Heading" style="${hst}">${o.mini ? "" : h.upper ? "HE ACTUALLY DID IT 😭" : "he actually did it 😭"}</div>` : "";
   if (o.play) S.tplPlay[o.play] = look;
   const n = Math.max(1, Math.min(look.cap.per, 5));
-  const group = o.play ? (cgNormAnim(look.cap) === "cinematic_glow"
+  const ak = lsNormAnim(look.cap);
+  const group = o.play ? (ak === "light_sweep"
+    ? Math.floor(performance.now() / lsPhraseData(look.cap, 0, !!o.mini).cycleDurMs)
+    : ak === "cinematic_glow"
     ? Math.floor(performance.now() / cgPhraseData(look.cap, 0, !!o.mini).cycleDurMs)
     : Math.floor(performance.now() / 1000 / TPL_STEP / n)) : null;
 
@@ -6259,7 +6874,10 @@ const tplIO = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { if (!el.getAttribute("src")) el.src = el.dataset.src; el.play().catch(() => {}); } else el.pause();
   } else if (e.isIntersecting) S.tplVis.add(el); else S.tplVis.delete(el);
 }), {rootMargin: "120px"});
-function tplWatch() { $$(".tp9[data-play]:not([data-io]),video.tpv:not([data-io])").forEach(el => { el.dataset.io = "1"; tplIO.observe(el); }); }
+function tplWatch() {
+  $$(".tp9[data-play]:not([data-io]),video.tpv:not([data-io])").forEach(el => { el.dataset.io = "1"; tplIO.observe(el); });
+  lsPaintAll();
+}
 // One clock for every preview on screen: the words move every frame, and the videos are kept at the same point,
 // so a page of styles plays as one. Previews scrolled out of sight cost nothing.
 (function tplLoop() {
@@ -6270,7 +6888,16 @@ function tplWatch() { $$(".tp9[data-play]:not([data-io]),video.tpv:not([data-io]
     const key = p.dataset.play, look = key === "edit" ? S.tplEdit?.look : S.tplPlay[key];
     let cap = p.querySelector(":scope > .tp9-cap"); if (!look || !cap) continue;
     const c = look.cap;
-    if (cgNormAnim(c) === "cinematic_glow") {
+    const ak = lsNormAnim(c);
+    if (ak === "light_sweep") {
+      const mini = cap.dataset.lsM === "1", z = Number(cap.dataset.lsZ) || 1;
+      const {cycleDurMs} = lsPhraseData(c, 0, mini);
+      const tMs = T * 1000, group = Math.floor(tMs / cycleDurMs), elapsedMs = tMs - group * cycleDurMs;
+      const cv = cap.querySelector(".ls-cv");
+      if (cv) lsRenderCanvas(cv, c, elapsedMs, group, mini, z);
+      continue;
+    }
+    if (ak === "cinematic_glow") {
       const mini = cap.dataset.cgM === "1", {cycleDurMs} = cgPhraseData(c, 0, mini);
       const tMs = T * 1000, group = Math.floor(tMs / cycleDurMs), elapsedMs = tMs - group * cycleDurMs;
       if (cap.dataset.g !== String(group)) {
@@ -6315,6 +6942,7 @@ function tplHover(btn) {
   pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
   pop.style.top = (up ? r.top - h - 10 : r.bottom + 10) + "px";
   pop.hidden = false;
+  lsPaintAll(pop);
 }
 function tplUnhover() { const pop = $("#tpcpop"); if (pop) { pop.hidden = true; pop.innerHTML = ""; } }
 document.addEventListener("pointerover", e => { const b = e.target.closest?.(".tpc-btn"); if (b && e.pointerType !== "touch") tplHover(b); });
@@ -6403,6 +7031,7 @@ const CAP_PRESETS = [
   ["Big word", {anim: "pop", font: "Luckiest Guy", color: "FFFFFF", hi: "FFE600", key: "FFFFFF", outline: 10, shadow: true, size: 186, per: 1, upper: true, pop: 108, bg: false, bgc: "000000", y: 50}],
   ["Neon Bloom", {anim: "neon", font: "Poppins Black", color: "FFFFFF", hi: "7CFF2B", key: "2CF5FF", outline: 0, shadow: true, size: 124, per: 4, upper: true, pop: 100, bg: false, bgc: "000000", y: 50, hue_shift: true, two_tone: true, glow: 70, italic: false, wipe: false}],
   ["Cinematic Glow", defaultCinematicGlowCap()],
+  ["Crimson Light Sweep", defaultLightSweepCap()],
   ["Subtitle", {anim: "none", font: "Poppins ExtraBold", color: "FFFFFF", hi: "FFFFFF", key: "FFFFFF", outline: 0, shadow: false, size: 74, per: 5, upper: false, pop: 100, bg: true, bgc: "0E1014", y: 84}],
   ["Purple box", {anim: "box", font: "Poppins Black", color: "FFFFFF", hi: "7C3AED", key: "FFFFFF", outline: 0, shadow: true, size: 112, per: 3, upper: true, pop: 100, bg: false, bgc: "000000", y: 66}],
   ["Karaoke", {anim: "fill", font: "Titan One", color: "FFFFFF", hi: "4ADE80", key: "FFFFFF", outline: 8, shadow: false, size: 108, per: 4, upper: false, pop: 100, bg: false, bgc: "000000", y: 74}],
@@ -6443,7 +7072,7 @@ const CAM_AT = {top: {x: 0, y: 0, w: 100, h: 40}, bottom: {x: 0, y: 60, w: 100, 
 const TPL_COLORS = ["FFFFFF", "7CFF2B", "2CF5FF", "FFE91F", "FFF000", "FF8B33", "FF3C3C", "FF2E63", "A78BFA", "6BD7FF", "4ADE80", "0E1014"];
 function tplOpen(t, copy, quiet) {
   const look = JSON.parse(JSON.stringify(t.look));
-  if (look?.cap) cgHydrateCap(look.cap);
+  if (look?.cap) lsHydrateCap(look.cap);
   S.tplEdit = {id: copy ? null : t.id, name: copy ? `${t.name} copy` : t.name, look, tab: "captions", dirty: !!copy};
   S.styv = copy ? "new" : t.id;
   if (!quiet) remember("styles", S.styv);
@@ -6552,6 +7181,13 @@ function tplCtl() {
   // a caption preset as its captions alone, as big as the tile allows (fewer words at a time, bigger), still moving
   const capSample = (v, i) => {
     const key = `pre-captions-${i}`;
+    if (lsNormAnim(v) === "light_sweep") {
+      const L = {...E.look, cap: {...JSON.parse(JSON.stringify(v)), anim: "light_sweep", x: 50, y: 50}, hook: {...E.look.hook, show: false}, layout: "crop", cam: null, _zoom: 1.35};
+      S.tplPlay[key] = L;
+      const {cycleDurMs} = lsPhraseData(L.cap, 0, true);
+      const grp = Math.floor(performance.now() / cycleDurMs);
+      return `<div class="tp9 cps" data-play="${key}" style="background-color:#0b0709;background-image:linear-gradient(180deg,rgba(14,8,10,.72),rgba(8,6,8,.84)),url('${tplSrc("blur.jpg")}')">${tplCap(L, {group: grp, mini: true, play: key})}</div>`;
+    }
     if (v.anim === "cinematic_glow" || v.anim === "glow_wave") {
       const L = {...E.look, cap: {...JSON.parse(JSON.stringify(v)), anim: "cinematic_glow", x: 50, y: 50}, hook: {...E.look.hook, show: false}, layout: "crop", cam: null, _zoom: 1.48};
       S.tplPlay[key] = L;
@@ -6568,13 +7204,18 @@ function tplCtl() {
   // a heading preset as the heading itself, big enough to read, on a picture of the video
   const hookSample = v => `<span class="hps" style="background-image:url('${tplSrc("blur.jpg")}')"><span style="font-family:'pcf ${esc(v.font)}',sans-serif;color:#${v.color};${v.bg ? `background:#${v.bgc};` : ""}${v.outline ? `-webkit-text-stroke:${v.outline / 3}px #000;paint-order:stroke fill;` : ""}">He did it</span></span>`;
   if (E.tab === "captions") {
-    cgHydrateCap(c);
+    lsHydrateCap(c);
     const pre = presets(CAP_PRESETS, c, v => ({...E.look, cap: {...c, ...CAP_NEON_DEF, ...v}, hook: {...E.look.hook, show: false}, layout: "crop", cam: null}));
-    const animMap = {pop: "Pop", box: "Box", fill: "Fill", none: "Plain", neon: "Neon Glow", cinematic_glow: "Glow Wave", ...(S.tpl.anims || {})};
+    const animMap = {pop: "Pop", box: "Box", fill: "Fill", none: "Plain", neon: "Neon Glow", cinematic_glow: "Glow Wave", light_sweep: "Light Sweep", ...(S.tpl.anims || {})};
     if (!animMap.cinematic_glow) animMap.cinematic_glow = "Glow Wave";
+    if (!animMap.light_sweep) animMap.light_sweep = "Light Sweep";
     const anim = Object.entries(animMap).map(([k, l]) => {
       let aCap;
-      if (k === "cinematic_glow") {
+      if (k === "light_sweep") {
+        const curLs = c.anim === "light_sweep" && c.lightSweep ? cleanLightSweepConfig(c.lightSweep) : defaultLightSweepConfig();
+        aCap = {...defaultLightSweepCap(), x: 50, y: 50, lightSweep: curLs};
+        return tile("cap.anim", k, `${tplPrev({...E.look, cap: aCap, hook: {show: false}, layout: "crop", _zoom: 1.3}, {mini: true, play: "anim-" + k})}<em>${esc(l)}</em>`, c.anim === k);
+      } else if (k === "cinematic_glow") {
         const curCg = c.anim === "cinematic_glow" && c.cinematicGlow ? cleanCinematicGlowConfig(c.cinematicGlow) : defaultCinematicGlowConfig();
         aCap = {...defaultCinematicGlowCap(), font: c.anim === "cinematic_glow" ? c.font : CG_DEFAULT_FONT, color: c.anim === "cinematic_glow" ? c.color : "FFFFFF", size: 86, x: 50, y: 50, cinematicGlow: {...curCg, lineCount: "2"}};
         return tile("cap.anim", k, `${tplPrev({...E.look, cap: aCap, hook: {show: false}, layout: "crop", _zoom: 1.15}, {mini: true, play: "anim-" + k})}<em>${esc(l)}</em>`, c.anim === k);
@@ -6586,7 +7227,7 @@ function tplCtl() {
       return tile("cap.anim", k, `${tplPrev({...E.look, cap: aCap, hook: {show: false}, layout: "crop"}, {mini: true, play: "anim-" + k})}<em>${esc(l)}</em>`, c.anim === k);
     }).join("");
     if (c.show === false) { box.innerHTML = `<div class="tpe-sec">${toggle("cap.show", "Show the captions", false)}</div>`; return; }
-    const isNeon = c.anim === "neon", isCg = c.anim === "cinematic_glow", glowLbl = v => v < 35 ? "Subtle" : v < 75 ? "Medium" : "Intense";
+    const isNeon = c.anim === "neon", isCg = c.anim === "cinematic_glow", isLs = c.anim === "light_sweep", glowLbl = v => v < 35 ? "Subtle" : v < 75 ? "Medium" : "Intense";
     const neonCtl = isNeon ? `<div class="tpe-sec"><h4>Neon Bloom</h4>${toggle("cap.hue_shift", "Dynamic hue-shift", !!c.hue_shift)}${toggle("cap.two_tone", "Two-tone lines (White + Neon)", !!c.two_tone)}${range("cap.glow", "Glow intensity", 0, 100, c.glow ?? 65, glowLbl)}${toggle("cap.italic", "Italic hype mode", !!c.italic)}${toggle("cap.wipe", "Feathered wipe", !!c.wipe)}</div>` : "";
     let cgCtl = "";
     if (isCg) {
@@ -6684,9 +7325,129 @@ function tplCtl() {
           </div>
         </div>`;
     }
+    let lsCtl = "";
+    if (isLs) {
+      c.lightSweep = cleanLightSweepConfig(c.lightSweep);
+      const ls = c.lightSweep, lsFonts = lsAllFonts();
+      const lsRange = (path, label, min, max, step, val, fmt, opts = {}) =>
+        `<div class="tpe-row${opts.disabled ? " fs-disabled" : ""}"><span>${label}</span><div class="tpe-rng"><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-ls-r="${path}"${opts.disabled ? " disabled" : ""}><b class="${opts.cls || "cg-rng-b"}">${fmt(val)}</b></div></div>`;
+      const lsTog = (path, label, on) => `<label class="tpe-row tpe-tog"><span>${label}</span><input type="checkbox" class="sw-tog" data-ls-t="${path}"${on ? " checked" : ""}></label>`;
+      const lsColor = (path, label, cur, swatches) =>
+        `<div class="tpe-row"><span>${label}</span><div class="tpe-sw">${swatches.map(x => `<button type="button" class="swc${x === cur ? " on" : ""}" style="background:#${x}" data-ls-b="${path}" data-v="${x}" aria-label="#${x}"></button>`).join("")}<label class="swc any" title="Any colour"><input type="color" data-ls-c="${path}" value="#${cur}"></label><input type="text" class="fs-hex" maxlength="7" data-ls-hex="${path}" value="#${cur}" aria-label="${label} hex"></div></div>`;
+      const lsSeg = (path, label, cur, items) =>
+        `<div class="tpe-row"><span>${label}</span><div class="seg">${items.map(([k, l]) => `<button type="button" data-ls-b="${path}" data-v="${k}" aria-pressed="${String(cur) === String(k)}">${l}</button>`).join("")}</div></div>`;
+      const lsChips = (path, cur, items) =>
+        `<div class="fs-chips">${items.map(([k, l]) => `<button type="button" class="fs-chip${String(cur) === String(k) ? " on" : ""}" data-ls-b="${path}" data-v="${k}">${l}</button>`).join("")}</div>`;
+      const lsFontSel = (path, label, cur) =>
+        `<div class="tpe-row"><span>${label}</span><select class="ls-sel" data-ls-sel="${path}">${lsFonts.map(f => `<option value="${esc(f)}"${cur === f ? " selected" : ""}>${esc(f)}</option>`).join("")}</select></div>`;
+      const lsGeo = tplGeo(E.look), lsOutW = lsGeo.outW || 1080, lsOutH = lsGeo.outH || 1920;
+      const curX = c.x != null ? Math.max(0, Math.min(100, Number(c.x))) : 50;
+      const curY = c.y != null ? Math.max(0, Math.min(100, Number(c.y))) : 61;
+      const fmtPos = (v, dim) => { const n = Math.round(Number(v) * 10) / 10; return `${n}% (${Math.round(dim * n / 100)} px)`; };
+      const atDef = Math.abs(curX - 50) < 0.05 && Math.abs(curY - 61) < 0.05;
+      const spFmt = v => (Number(v) > 0 ? "+" : "") + Number(v) + " px";
+      const angFmt = v => (Number(v) > 0 ? "+" : "") + Math.round(Number(v)) + "°";
+
+      lsCtl = `
+        <div class="tpe-sec">
+          <div class="fs-head"><h4>Crimson Light Sweep</h4><button type="button" class="btn sm ghost" data-act="lsreset">Reset to defaults</button></div>
+          <p class="tpe-note">After Effects Deep Glow + CC Light Sweep dual-line editorial typography with sweep-driven white inner glow, sculpted bevel, soft black shadow, and optional Chromatic Aberration.</p>
+
+          <div class="fs-card"><div class="fs-card-h"><b>A. Line 1 (Hero Display Line)</b></div>
+            ${lsFontSel("l1Font", "Font family", ls.l1Font)}
+            ${lsRange("l1Size", "Font size", 40, 120, 1, ls.l1Size, v => Math.round(v) + " px")}
+            ${lsSeg("l1Case", "Letter case", ls.l1Case, [["upper", "ALL CAPS"], ["title", "Title Case"], ["as_spoken", "As Spoken"]])}
+            ${lsRange("l1Spacing", "Letter spacing", -2, 20, 0.5, ls.l1Spacing, spFmt)}
+            ${lsColor("l1Color", "Text color", ls.l1Color, LS_L1_SWATCHES)}
+            ${lsRange("l1Opacity", "Opacity", 50, 100, 1, ls.l1Opacity, v => Math.round(v) + "%")}
+            ${lsTog("l1Bevel", "Subtle sculpted 3D bevel", ls.l1Bevel)}
+            ${ls.l1Bevel ? lsRange("l1BevelStrength", "Bevel strength", 0, 100, 1, ls.l1BevelStrength, v => Math.round(v) + "%") : ""}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>B. Line 2 (Editorial Payoff Line)</b></div>
+            ${lsFontSel("l2Font", "Font family", ls.l2Font)}
+            ${lsRange("l2Size", "Font size", 30, 96, 1, ls.l2Size, v => Math.round(v) + " px")}
+            ${lsSeg("l2Case", "Letter case", ls.l2Case, [["lower", "lowercase"], ["as_spoken", "As Spoken"], ["upper", "ALL CAPS"]])}
+            ${lsRange("l2Spacing", "Letter spacing", -2, 14, 0.5, ls.l2Spacing, spFmt)}
+            ${lsColor("l2Color", "Text color", ls.l2Color, LS_L2_SWATCHES)}
+            ${lsRange("l2Opacity", "Opacity", 50, 100, 1, ls.l2Opacity, v => Math.round(v) + "%")}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>C. Dual-Line Layout &amp; Position</b></div>
+            ${lsRange("lineGap", "Line gap", 0, 36, 1, ls.lineGap, v => Math.round(v) + " px")}
+            ${lsRange("maxWords", "Max words per phrase", 4, 10, 1, ls.maxWords, v => Math.round(v) + " words")}
+            <div class="tpe-row"><span>Split balance</span></div>
+            ${lsChips("splitBalance", ls.splitBalance, [["balanced", "Balanced 2-Line"], ["top_short", "Top Short / Bottom Long"], ["top_long", "Top Long / Bottom Short"], ["pause", "Natural Pause"]])}
+            ${lsRange("masterOpacity", "Master opacity", 0, 100, 1, ls.masterOpacity, v => Math.round(v) + "%")}
+            <div class="cg-sub">
+              <div class="tpe-row"><span>Place</span><div class="tpe-place" data-ls-place>${atDef ? "<b>Default (50%, 61%)</b>" : `<button type="button" class="btn sm ghost" data-act="lsposreset">Reset Default</button>`}</div></div>
+              ${lsRange("cap.x", "Horizontal (X Axis)", 0, 100, 0.5, curX, v => fmtPos(v, lsOutW), {cls: "cg-pos-b"})}
+              ${lsRange("cap.y", "Vertical (Y Axis)", 0, 100, 0.5, curY, v => fmtPos(v, lsOutH), {cls: "cg-pos-b"})}
+            </div>
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>D. Deep Glow (Same-Word-Color Bloom)</b></div>
+            ${lsTog("l1GlowMatchColor", "Line 1 glow matches text color", ls.l1GlowMatchColor)}
+            ${ls.l1GlowMatchColor ? "" : lsColor("l1GlowColor", "Line 1 glow color", ls.l1GlowColor, LS_GLOW_SWATCHES)}
+            ${lsRange("l1GlowIntensity", "Line 1 glow intensity", 0, 200, 1, ls.l1GlowIntensity, v => Math.round(v) + "%")}
+            ${lsRange("l1GlowOpacity", "Line 1 glow opacity", 0, 100, 1, ls.l1GlowOpacity, v => Math.round(v) + "%")}
+            ${lsRange("l1GlowRadius", "Line 1 glow radius", 0, 65, 0.5, ls.l1GlowRadius, v => Number(v) + " px")}
+            <div class="cg-sub">
+              ${lsTog("l2GlowMatchColor", "Line 2 glow matches text color", ls.l2GlowMatchColor)}
+              ${ls.l2GlowMatchColor ? "" : lsColor("l2GlowColor", "Line 2 glow color", ls.l2GlowColor, LS_GLOW_SWATCHES)}
+              ${lsRange("l2GlowIntensity", "Line 2 glow intensity", 0, 150, 1, ls.l2GlowIntensity, v => Math.round(v) + "%")}
+              ${lsRange("l2GlowOpacity", "Line 2 glow opacity", 0, 100, 1, ls.l2GlowOpacity, v => Math.round(v) + "%")}
+              ${lsRange("l2GlowRadius", "Line 2 glow radius", 0, 45, 0.5, ls.l2GlowRadius, v => Number(v) + " px")}
+              ${lsRange("glowThreshold", "Glow threshold", 0, 85, 1, ls.glowThreshold, v => Math.round(v) + "%")}
+            </div>
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>E. Dynamic Light Sweep (Line 1 Only)</b></div>
+            ${lsTog("sweepEnabled", "Enable Light Sweep", ls.sweepEnabled)}
+            ${ls.sweepEnabled ? `<div class="cg-sub">
+              ${lsColor("sweepColor", "Sweep color", ls.sweepColor, LS_SWEEP_SWATCHES)}
+              ${lsRange("sweepIntensity", "Sweep intensity", 0, 180, 1, ls.sweepIntensity, v => Math.round(v) + "%")}
+              ${lsRange("sweepGlowShift", "Sweep-to-white glow shift", 0, 100, 1, ls.sweepGlowShift, v => Math.round(v) + "%")}
+              ${lsRange("sweepWidth", "Beam width", 15, 65, 1, ls.sweepWidth, v => Math.round(v) + "%")}
+              ${lsRange("sweepAngle", "Beam angle", -45, 45, 1, ls.sweepAngle, angFmt)}
+              <div class="tpe-row"><span>Sweep mode</span></div>
+              ${lsChips("sweepMode", ls.sweepMode, [["follow_words", "Follow Spoken Words"], ["continuous", "Continuous Loop"], ["single_pass", "Single Pass"], ["static", "Static Center"]])}
+              ${ls.sweepMode !== "static" ? lsRange("sweepDurationMs", "Sweep duration", 300, 2500, 50, ls.sweepDurationMs, v => Math.round(v) + " ms") : ""}
+            </div>` : ""}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>F. Chromatic Aberration</b></div>
+            ${lsTog("caEnabled", "Enable Chromatic Aberration", ls.caEnabled)}
+            ${ls.caEnabled ? `<div class="cg-sub">
+              ${lsRange("caOpacity", "CA opacity", 0, 100, 1, ls.caOpacity, v => Math.round(v) + "%")}
+              ${lsRange("caDistance", "Channel split distance", 0.5, 10, 0.5, ls.caDistance, v => Number(v) + " px")}
+              ${lsRange("caAngle", "Split angle", 0, 360, 1, ls.caAngle, v => Math.round(v) + "°")}
+              ${lsSeg("caScope", "Apply scope", ls.caScope, [["glow_edges", "Glow & Edges"], ["full_text", "Full Text"], ["sweep_reactive", "Sweep-Reactive"]])}
+            </div>` : ""}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>G. Soft Black Ambient Shadow</b></div>
+            ${lsColor("shadowColor", "Shadow color", ls.shadowColor, LS_SHADOW_SWATCHES)}
+            ${lsRange("shadowOpacity", "Shadow opacity", 0, 100, 1, ls.shadowOpacity, v => Math.round(v) + "%")}
+            ${lsRange("shadowBlur", "Shadow blur", 0, 45, 0.5, ls.shadowBlur, v => Number(v) + " px")}
+            ${lsRange("shadowDistance", "Shadow distance", 0, 30, 0.5, ls.shadowDistance, v => Number(v) ? Number(v) + " px" : "0 px")}
+            ${lsRange("shadowAngle", "Shadow angle", 0, 360, 1, ls.shadowAngle, v => Math.round(v) + "°", {disabled: ls.shadowDistance <= 0})}
+          </div>
+
+          <div class="fs-card"><div class="fs-card-h"><b>H. Word-by-Word Reveal &amp; Timing</b></div>
+            ${lsRange("l1AppearMs", "Line 1 appear", 40, 500, 10, ls.l1AppearMs, v => Math.round(v) + " ms")}
+            ${lsRange("l2AppearMs", "Line 2 appear", 40, 500, 10, ls.l2AppearMs, v => Math.round(v) + " ms")}
+            ${lsRange("microBlur", "Entry micro-blur", 0, 5, 0.5, ls.microBlur, v => Number(v) ? Number(v) + " px" : "Off")}
+            ${lsSeg("exitMode", "Exit transition", ls.exitMode, [["simultaneous", "Simultaneous"], ["ghost_wave", "Ghost Wave"], ["hard_cut", "Hard Cut"]])}
+            ${ls.exitMode !== "hard_cut" ? lsRange("exitMs", "Exit duration", 0, 600, 10, ls.exitMs, v => Math.round(v) + " ms") : ""}
+            <div class="tpe-row"><span>Transition easing</span></div>
+            ${lsChips("easing", ls.easing, [["ease_out", "Smooth Ease-Out"], ["ease_in_out", "Cinematic Ease-In-Out"], ["linear", "Linear"]])}
+          </div>
+        </div>`;
+    }
     box.innerHTML = `<div class="tpe-sec">${toggle("cap.show", "Show the captions", true)}</div>${pre}<div class="tpe-sec"><h4>Animation</h4><div class="tpe-anims">${anim}</div></div>
-      ${neonCtl}${cgCtl}<div class="tpe-sec"><h4>Font</h4>${fonts("cap.font")}</div>
-      ${isCg ? "" : `<div class="tpe-sec"><h4>Colours</h4>${colors("cap.color", isNeon && c.two_tone ? "Line 1 (White)" : "Text")}${c.anim !== "none" ? colors("cap.hi", c.anim === "box" ? "Box" : isNeon ? "Neon accent" : "Word being said") : ""}${isNeon ? "" : colors("cap.key", "Key words")}
+      ${neonCtl}${cgCtl}${lsCtl}${isLs ? "" : `<div class="tpe-sec"><h4>Font</h4>${fonts("cap.font")}</div>`}
+      ${(isCg || isLs) ? "" : `<div class="tpe-sec"><h4>Colours</h4>${colors("cap.color", isNeon && c.two_tone ? "Line 1 (White)" : "Text")}${c.anim !== "none" ? colors("cap.hi", c.anim === "box" ? "Box" : isNeon ? "Neon accent" : "Word being said") : ""}${isNeon ? "" : colors("cap.key", "Key words")}
         ${toggle("cap.bg", "Background behind the words", c.bg)}${c.bg ? colors("cap.bgc", "Background colour") : ""}</div>
       <div class="tpe-sec"><h4>Size and shape</h4>${range("cap.size", "Size", 60, 200, c.size, v => v < 95 ? "Small" : v < 140 ? "Medium" : "Large")}
         ${isNeon ? "" : range("cap.outline", "Outline", 0, 14, c.outline, v => v ? v : "None") + toggle("cap.shadow", "Shadow", c.shadow)}
@@ -6865,11 +7626,49 @@ function cgSet(path, v, rebuild = false) {
   tplPaint();
   if (rebuild) tplCtl();
 }
+function lsSet(path, v, rebuild = false) {
+  const E = S.tplEdit; if (!E) return;
+  const cap = E.look.cap;
+  cap.lightSweep = cleanLightSweepConfig(cap.lightSweep);
+  if (path === "cap.x" || path === "cap.y") {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(v) * 10) / 10));
+    if (path === "cap.x") cap.x = pct; else cap.y = pct;
+    E.dirty = true;
+    const el = $("#tpestage .tp9-cap.ls");
+    if (el && !rebuild) {
+      if (path === "cap.x") el.style.left = pct.toFixed(2) + "%";
+      else el.style.top = pct.toFixed(2) + "%";
+      return;
+    }
+    tplPaint();
+    if (rebuild) tplCtl();
+    return;
+  }
+  cap.lightSweep[path] = v;
+  cap.lightSweep = cleanLightSweepConfig(cap.lightSweep);
+  cap.per = cap.lightSweep.maxWords;
+  cap.size = cap.lightSweep.l1Size;
+  cap.color = cap.lightSweep.l1Color;
+  cap.font = cap.lightSweep.l1Font;
+  cap.upper = cap.lightSweep.l1Case === "upper";
+  E.dirty = true;
+  const cv = $("#tpestage .tp9-cap.ls .ls-cv");
+  if (cv && !rebuild) {
+    lsPaintAll($("#tpestage"));
+    return;
+  }
+  tplPaint();
+  if (rebuild) tplCtl();
+}
 function tplSet(path, v) {
   const ks = path.split("."), last = ks.pop(), o = ks.reduce((x, k) => x[k], S.tplEdit.look);
   o[last] = v; S.tplEdit.dirty = true; tplPaint();
 }
 document.addEventListener("click", e => {
+  const lsb = e.target.closest("#tpectl [data-ls-b]");
+  if (lsb && S.tplEdit) {
+    return lsSet(lsb.dataset.lsB, lsb.dataset.v, true);
+  }
   const cgb = e.target.closest("#tpectl [data-cg-b]");
   if (cgb && S.tplEdit) {
     return cgSet(cgb.dataset.cgB, cgb.dataset.v, true);
@@ -6883,6 +7682,20 @@ document.addEventListener("click", e => {
   const v = b.dataset.v, path = b.dataset.tf;
   if (path === "layout" && (v === "podcast" || v === "framed_split")) S.tplEdit.look.cam = null;
   if (path === "layout" && v === "framed_split") S.tplEdit.look.framedSplitConfig = cleanFramedSplitConfig(S.tplEdit.look.framedSplitConfig);
+  if (path === "cap.anim" && v === "light_sweep" && S.tplEdit.look.cap.anim !== "light_sweep") {
+    const prevLs = S.tplEdit.look.cap.lightSweep;
+    const defCap = defaultLightSweepCap();
+    if (prevLs && typeof prevLs === "object") {
+      defCap.lightSweep = cleanLightSweepConfig(prevLs);
+      defCap.per = defCap.lightSweep.maxWords;
+      defCap.size = defCap.lightSweep.l1Size;
+      defCap.color = defCap.lightSweep.l1Color;
+      defCap.font = defCap.lightSweep.l1Font;
+    }
+    delete S.tplEdit.look.cap.cinematicGlow; delete S.tplEdit.look.cap.cinematic_glow;
+    Object.assign(S.tplEdit.look.cap, defCap);
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
   if (path === "cap.anim" && v === "cinematic_glow" && S.tplEdit.look.cap.anim !== "cinematic_glow") {
     const prevCg = S.tplEdit.look.cap.cinematicGlow;
     const defCap = defaultCinematicGlowCap();
@@ -6891,14 +7704,63 @@ document.addEventListener("click", e => {
       defCap.per = defCap.cinematicGlow.maxWords;
       defCap.outline = Math.round(defCap.cinematicGlow.outline);
     }
+    delete S.tplEdit.look.cap.lightSweep; delete S.tplEdit.look.cap.light_sweep;
     Object.assign(S.tplEdit.look.cap, defCap);
     S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (path === "cap.anim" && v !== "light_sweep") {
+    delete S.tplEdit.look.cap.lightSweep; delete S.tplEdit.look.cap.light_sweep;
   }
   tplSet(path, path === "cap.per" ? Number(v) : v); tplCtl();
 });
 document.addEventListener("input", e => {
   const t = e.target; if (!S.tplEdit) return;
   if (t.id === "tpe_name") { S.tplEdit.name = t.value; S.tplEdit.dirty = true; return; }
+  if (t.dataset.lsR) {
+    const p = t.dataset.lsR, val = Number(t.value);
+    const prevLs = cleanLightSweepConfig(S.tplEdit.look.cap.lightSweep);
+    const prevDist = prevLs.shadowDistance;
+    const prevDef = (p === "cap.x" || p === "cap.y") && Math.abs((S.tplEdit.look.cap.x ?? 50) - 50) < 0.05 && Math.abs((S.tplEdit.look.cap.y ?? 61) - 61) < 0.05;
+    lsSet(p, val, false);
+    const b = t.nextElementSibling;
+    if (b) {
+      if (p === "cap.x" || p === "cap.y") {
+        const geo = tplGeo(S.tplEdit.look), dim = p === "cap.x" ? (geo.outW || 1080) : (geo.outH || 1920);
+        const n = Math.round(val * 10) / 10;
+        b.textContent = `${n}% (${Math.round(dim * n / 100)} px)`;
+      } else if (p === "l1AppearMs" || p === "l2AppearMs" || p === "exitMs" || p === "sweepDurationMs") b.textContent = Math.round(val) + " ms";
+      else if (p === "sweepAngle") b.textContent = (val > 0 ? "+" : "") + Math.round(val) + "°";
+      else if (p === "shadowAngle" || p === "caAngle") b.textContent = Math.round(val) + "°";
+      else if (p === "maxWords") b.textContent = Math.round(val) + " words";
+      else if (p === "l1Spacing" || p === "l2Spacing") b.textContent = (val > 0 ? "+" : "") + Number(val) + " px";
+      else if (p === "microBlur") b.textContent = val ? Number(val) + " px" : "Off";
+      else if (p === "l1Size" || p === "l2Size" || p === "lineGap" || p === "l1GlowRadius" || p === "l2GlowRadius" || p === "shadowBlur" || p === "shadowDistance" || p === "caDistance") b.textContent = Number(val) + " px";
+      else b.textContent = Math.round(val) + "%";
+    }
+    const nowDef = (p === "cap.x" || p === "cap.y") && Math.abs((S.tplEdit.look.cap.x ?? 50) - 50) < 0.05 && Math.abs((S.tplEdit.look.cap.y ?? 61) - 61) < 0.05;
+    if (p === "shadowDistance" && (val > 0) !== (prevDist > 0)) { tplCtl(); return; }
+    if ((p === "cap.x" || p === "cap.y") && prevDef !== nowDef) {
+      const placeEl = $("#tpectl [data-ls-place]");
+      if (placeEl) placeEl.innerHTML = nowDef ? "<b>Default (50%, 61%)</b>" : `<button type="button" class="btn sm ghost" data-act="lsposreset">Reset Default</button>`;
+    }
+    return;
+  }
+  if (t.dataset.lsC) {
+    const hex = t.value.slice(1).toUpperCase();
+    lsSet(t.dataset.lsC, hex, false);
+    const hx = $(`#tpectl [data-ls-hex="${t.dataset.lsC}"]`);
+    if (hx) hx.value = "#" + hex;
+    return;
+  }
+  if (t.dataset.lsHex) {
+    const clean = t.value.trim().replace(/^#/, "").toUpperCase();
+    if (/^[0-9A-F]{6}$/.test(clean)) {
+      lsSet(t.dataset.lsHex, clean, false);
+      const cp = $(`#tpectl [data-ls-c="${t.dataset.lsHex}"]`);
+      if (cp) cp.value = "#" + clean;
+    }
+    return;
+  }
   if (t.dataset.cgR) {
     const p = t.dataset.cgR, val = Number(t.value);
     const prevCg = cleanCinematicGlowConfig(S.tplEdit.look.cap.cinematicGlow);
@@ -7009,6 +7871,9 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target; if (!S.tplEdit) return;
+  if (t.dataset.lsT) { lsSet(t.dataset.lsT, t.checked, true); return; }
+  if (t.dataset.lsSel) { lsSet(t.dataset.lsSel, t.value, true); return; }
+  if (t.dataset.lsC || t.dataset.lsHex) { tplCtl(); return; }
   if (t.dataset.cgT) { cgSet(t.dataset.cgT, t.checked, true); return; }
   if (t.dataset.cgC || t.dataset.cgHex) { tplCtl(); return; }
   if (t.dataset.fsT) { fsSet(t.dataset.fsT, t.checked, true); return; }
@@ -7123,16 +7988,17 @@ document.addEventListener("pointerdown", e => {
   if (S.tplEdit.tab !== tab) { S.tplEdit.tab = tab; $$(".tpe-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === tab))); tplCtl(); $("#tpestage .tp9").className = "tp9 f-" + (tab === "heading" ? "hook" : "cap"); }
   e.preventDefault();
   const stage = $("#tpestage .tp9"), r = stage.getBoundingClientRect(), guide = $(".tp9-guide", stage), guideV = $(".tp9-guide-v", stage), key = el.dataset.drag;
-  const isCgCap = key === "cap" && S.tplEdit.look.cap.anim === "cinematic_glow";
-  const geo = isCgCap ? tplGeo(S.tplEdit.look) : null;
+  const isFreeXYCap = key === "cap" && (S.tplEdit.look.cap.anim === "cinematic_glow" || S.tplEdit.look.cap.anim === "light_sweep");
+  const isLsDrag = key === "cap" && S.tplEdit.look.cap.anim === "light_sweep";
+  const geo = isFreeXYCap ? tplGeo(S.tplEdit.look) : null;
   const outW = geo?.outW || 1080, outH = geo?.outH || 1920;
-  const startX = isCgCap ? (S.tplEdit.look.cap.x ?? 50) : 50;
-  const startY = isCgCap ? (S.tplEdit.look.cap.y != null ? S.tplEdit.look.cap.y : geo.cap / outH * 100) : 50;
-  const grabDx = isCgCap ? e.clientX - (r.left + startX / 100 * r.width) : 0;
-  const grabDy = isCgCap ? e.clientY - (r.top + startY / 100 * r.height) : 0;
+  const startX = isFreeXYCap ? (S.tplEdit.look.cap.x ?? 50) : 50;
+  const startY = isFreeXYCap ? (S.tplEdit.look.cap.y != null ? S.tplEdit.look.cap.y : (isLsDrag ? 61 : geo.cap / outH * 100)) : 50;
+  const grabDx = isFreeXYCap ? e.clientX - (r.left + startX / 100 * r.width) : 0;
+  const grabDy = isFreeXYCap ? e.clientY - (r.top + startY / 100 * r.height) : 0;
   stage.classList.add("dragging"); el.setPointerCapture(e.pointerId);
   const move = ev => {
-    if (isCgCap) {
+    if (isFreeXYCap) {
       let vx = Math.max(0, Math.min(100, (ev.clientX - grabDx - r.left) / r.width * 100));
       let vy = Math.max(0, Math.min(100, (ev.clientY - grabDy - r.top) / r.height * 100));
       const snapX = Math.abs(vx - 50) < 1.8 ? 50 : null;
@@ -7144,7 +8010,8 @@ document.addEventListener("pointerdown", e => {
       if (guideV) { guideV.hidden = snapX == null; if (snapX != null) guideV.style.left = snapX + "%"; }
       el.style.left = vx + "%"; el.style.top = vy + "%";
       S.tplEdit.look.cap.x = vx; S.tplEdit.look.cap.y = vy; S.tplEdit.dirty = true;
-      const rx = $('#tpectl [data-cg-r="cap.x"]'), ry = $('#tpectl [data-cg-r="cap.y"]');
+      const attr = isLsDrag ? "data-ls-r" : "data-cg-r";
+      const rx = $(`#tpectl [${attr}="cap.x"]`), ry = $(`#tpectl [${attr}="cap.y"]`);
       if (rx) { rx.value = vx; if (rx.nextElementSibling) rx.nextElementSibling.textContent = `${vx}% (${Math.round(outW * vx / 100)} px)`; }
       if (ry) { ry.value = vy; if (ry.nextElementSibling) ry.nextElementSibling.textContent = `${vy}% (${Math.round(outH * vy / 100)} px)`; }
       return;
@@ -7188,7 +8055,9 @@ async function tplAct(a, d) {
     const E = S.tplEdit, i = Number(d.i);
     if (d.k === "captions") {
       const preVal = JSON.parse(JSON.stringify(CAP_PRESETS[i][1]));
-      delete E.look.cap.cinematicGlow; delete E.look.cap.x;
+      delete E.look.cap.cinematicGlow; delete E.look.cap.cinematic_glow;
+      delete E.look.cap.lightSweep; delete E.look.cap.light_sweep;
+      delete E.look.cap.x;
       Object.assign(E.look.cap, CAP_NEON_DEF, preVal);
     }
     else if (d.k === "heading") Object.assign(E.look.hook, HOOK_PRESETS[i][1]);
@@ -7205,6 +8074,14 @@ async function tplAct(a, d) {
   }
   if (a === "cgposreset") {
     S.tplEdit.look.cap.x = 50; S.tplEdit.look.cap.y = 50;
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "lsreset") {
+    Object.assign(S.tplEdit.look.cap, defaultLightSweepCap());
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "lsposreset") {
+    S.tplEdit.look.cap.x = 50; S.tplEdit.look.cap.y = 61;
     S.tplEdit.dirty = true; tplPaint(); return tplCtl();
   }
   if (a === "fsswap") {
@@ -7239,7 +8116,7 @@ async function tplAct(a, d) {
     tplDraftClear(); S.tplEdit = null; S.styv = ""; remember("styles", ""); return drawTplTab(); }
   if (a === "tplsave") {
     const E = S.tplEdit, name = E.name.trim() || "My style";
-    if (E.look?.cap) cgHydrateCap(E.look.cap);
+    if (E.look?.cap) lsHydrateCap(E.look.cap);
     const out = E.id ? await send(`/api/templates/${E.id}`, {name, look: E.look}, "PUT") : await send("/api/templates", {name, look: E.look});
     S.tpl = out; S.tplEdit = null; tplDraftClear(); S.styv = ""; remember("styles", ""); drawTplTab(); drawCampBar();
     return toast(E.id ? "Style saved. New clips that use it look like this." : `${name} saved. Pick it for a streamer or a video.`, "ok");

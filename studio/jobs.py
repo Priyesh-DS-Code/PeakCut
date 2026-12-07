@@ -552,6 +552,11 @@ def request_render(jid, cid, changes: dict):
     elif "style" in changes or "layout" in changes:  # the old caption style and layout choices
         new.pop("look", None)
         new["template"] = ""
+    elif new.get("template"):                        # re-rendered with the same saved style: pull its latest settings
+        t = templates.get(str(new["template"])[:32])
+        if t:
+            fresh = templates.clean_look(t["look"])
+            new.update(look=fresh, layout=fresh["layout"])
     if "hashtags" in changes:
         new["hashtags"] = _tags(changes["hashtags"])
     if new.get("style") not in render.STYLES:
@@ -737,6 +742,11 @@ def sources_of(creator_id, limit=8) -> list:
 
 def render_one(job, clip, words):
     d = Path(job["dir"])
+    if clip.get("template"):
+        t = templates.get(str(clip["template"])[:32])
+        if t:
+            fresh = templates.clean_look(t["look"])
+            clip.update(look=fresh, layout=fresh["layout"])
     clip["status"] = "rendering"
     save(job)
     try:

@@ -7,7 +7,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from . import cinematic_glow, config, framed_split, roman, split, templates
+from . import cinematic_glow, config, framed_split, light_sweep, roman, split, templates
 from .media import NO_WINDOW, run
 
 W, H = config.OUT_W, config.OUT_H
@@ -702,6 +702,347 @@ def _cg_whole_line_events(line_text, g_start, g_end, cap_y, size, f, st, play_w=
     return ev
 
 
+def _ls_measure_font(name: str, is_line2: bool = False):
+    """Return a _Font instance safely for Light Sweep text layout without ever failing on system serif fonts."""
+    if name in FONT_FILES:
+        return _Font.get(name)
+    return _Font.get("Poppins ExtraBold" if is_line2 else "Montserrat ExtraBold")
+
+
+def _ls_ass_font_name(name: str, is_line2: bool = False) -> str:
+    """Resolve an ASS font family name that libass can render cleanly."""
+    if name in FONT_FILES:
+        return name
+    p = light_sweep.resolve_font_path(name, is_line2=is_line2)
+    stem = p.stem.lower()
+    if "cinzel" in stem:
+        return "Cinzel"
+    if "baskerville" in stem:
+        return "Libre Baskerville"
+    if "playfair" in stem:
+        return "Playfair Display"
+    if "georgia" in stem:
+        return "Georgia"
+    if "times" in stem:
+        return "Times New Roman"
+    if "dejavuserif" in stem:
+        return "DejaVu Serif"
+    if "liberationserif" in stem:
+        return "Liberation Serif"
+    return "Poppins ExtraBold" if is_line2 else "Montserrat ExtraBold"
+
+
+def _ls_group_events(g, start, g_start, g_end, cap_y, st, play_w=W, play_h=H) -> list:
+    """Multi-layer ASS fallback renderer for Crimson Light Sweep when Pillow/NumPy RGBA overlay isn't used.
+
+    Preserves exact 2-line contrasting typography, pre-locked coordinates, 3-pass Deep Glow,
+    Line 1 dynamic white Light Sweep + halo shift, toggleable Red/Cyan Chromatic Aberration,
+    and unified soft black ambient shadow.
+    """
+    ls = light_sweep.clean_config(st.get("ls"))
+    scale_x = play_w / float(W)
+    dur_ms = max(120, int(round((g_end - g_start) * 1000)))
+    ts_s, ts_e = _ts(g_start), _ts(g_end)
+
+    master_op = ls["masterOpacity"] / 100.0
+    if master_op <= 0.005:
+        return []
+
+    f1 = _ls_measure_font(ls["l1Font"], is_line2=False)
+    f2 = _ls_measure_font(ls["l2Font"], is_line2=True)
+    fn1 = _ls_ass_font_name(ls["l1Font"], is_line2=False)
+    fn2 = _ls_ass_font_name(ls["l2Font"], is_line2=True)
+
+    s1 = max(24, int(round(ls["l1Size"] * scale_x)))
+    s2 = max(18, int(round(ls["l2Size"] * scale_x)))
+    sp1 = ls["l1Spacing"] * scale_x
+    sp2 = ls["l2Spacing"] * scale_x
+    max_w = light_sweep.CAP_MAX_W_LS * scale_x
+
+    raw_words = [w["w"] for w in g]
+    l1_cand = [light_sweep.format_word(t, 0, ls) for t in raw_words]
+    l2_cand = [light_sweep.format_word(t, 1, ls) for t in raw_words]
+
+    def _meas(font_obj, texts_c, sz, sp):
+        ws = [font_obj.width_spaced(t, sz, sp) for t in texts_c]
+        gap = max(4.0, (font_obj.width("n n", sz) - 2.0 * font_obj.width("n", sz)) + sp * 1.1)
+        return ws, gap
+
+    w1s, gap1 = _meas(f1, l1_cand, s1, sp1)
+    w2s, gap2 = _meas(f2, l2_cand, s2, sp2)
+    lines = light_sweep.split_two_lines(g, w1s, w2s, gap1, gap2, max_w, ls["splitBalance"])
+
+    def _ln_w(idxs, ws, gap):
+        return sum(ws[i] for i in idxs) + gap * max(0, len(idxs) - 1) if idxs else 0.0
+
+    widest1 = _ln_w(lines[0], w1s, gap1) if len(lines) >= 1 else 0.0
+    widest2 = _ln_w(lines[1], w2s, gap2) if len(lines) >= 2 else 0.0
+    widest = max(widest1, widest2)
+    if widest > max_w and widest > 0:
+        shrink = max_w / widest
+        s1 = max(20, int(round(s1 * shrink)))
+        s2 = max(16, int(round(s2 * shrink)))
+        sp1 *= shrink
+        sp2 *= shrink
+        w1s, gap1 = _meas(f1, l1_cand, s1, sp1)
+        w2s, gap2 = _meas(f2, l2_cand, s2, sp2)
+        widest1 = _ln_w(lines[0], w1s, gap1) if len(lines) >= 1 else 0.0
+        widest2 = _ln_w(lines[1], w2s, gap2) if len(lines) >= 2 else 0.0
+
+    raw_x = st.get("x")
+    anchor_x = float(round(play_w * (max(0.0, min(100.0, float(raw_x))) / 100.0))) if raw_x is not None else play_w / 2.0
+    h1 = f1.em(s1) * 0.92
+    h2 = f2.em(s2) * 0.92
+    v_gap = ls["lineGap"] * scale_x
+    total_h = h1 + (v_gap + h2 if len(lines) >= 2 else 0.0)
+    top_y = cap_y - total_h / 2.0
+
+    line_indices = [0] * len(g)
+    coords = {}
+    u_pos = {}
+    for li, ln_idxs in enumerate(lines):
+        is_l1 = (li == 0)
+        ln_w = widest1 if is_l1 else widest2
+        ws_use = w1s if is_l1 else w2s
+        gap_use = gap1 if is_l1 else gap2
+        mid_y = (top_y + h1 / 2.0) if is_l1 else (top_y + h1 + v_gap + h2 / 2.0)
+        cy = mid_y - (f1.cap_shift(s1) if is_l1 else f2.cap_shift(s2))
+        cursor_x = anchor_x - ln_w / 2.0
+        for wi in ln_idxs:
+            line_indices[wi] = li
+            cx_w = cursor_x + ws_use[wi] / 2.0
+            coords[wi] = (cx_w, cy)
+            if is_l1:
+                u_pos[wi] = (cx_w - (anchor_x - ln_w / 2.0)) / max(1.0, ln_w)
+            cursor_x += ws_use[wi] + gap_use
+
+    word_starts_ms = [max(0, int(round((w["s"] - start - g_start) * 1000))) for w in g]
+    timings = light_sweep.word_timings(word_starts_ms, line_indices, dur_ms, ls)
+
+    easing = ls["easing"]
+    acc_in, acc_out = (1.0, 1.0) if easing == "linear" else (0.55, 0.55) if easing == "ease_out" else (0.70, 1.45)
+
+    sdx, sdy = light_sweep.shadow_offset(ls["shadowDistance"] * scale_x, ls["shadowAngle"])
+    sh_bgr = rgb_to_ass_bgr(ls["shadowColor"])
+    sh_op = (ls["shadowOpacity"] / 100.0) * master_op
+    sh_blur = round(ls["shadowBlur"] * scale_x, 1)
+    sh_bord = round(max(3.0 * scale_x, sh_blur * 0.34), 1) if sh_blur > 0 else 0.0
+
+    ca_on = bool(ls["caEnabled"]) and ls["caOpacity"] > 0 and ls["caDistance"] >= 0.4
+    cdx, cdy = light_sweep.ca_offset(ls["caDistance"] * scale_x, ls["caAngle"]) if ca_on else (0.0, 0.0)
+    if ca_on and abs(cdx) < 0.6 and abs(cdy) < 0.6:
+        cdx = 1.5 * scale_x
+    ca_alpha = _cg_alpha_hex((ls["caOpacity"] / 100.0) * master_op * 0.85)
+    ca_red_bgr = rgb_to_ass_bgr("FF1E3C")
+    ca_cyan_bgr = rgb_to_ass_bgr("00E5FF")
+
+    l1_bgr = rgb_to_ass_bgr(ls["l1Color"])
+    l2_bgr = rgb_to_ass_bgr(ls["l2Color"])
+    l1_ghex = "FF1620" if (ls["l1GlowMatchColor"] and ls["l1Color"] == "E8141C") else (ls["l1Color"] if ls["l1GlowMatchColor"] else ls["l1GlowColor"])
+    l2_ghex = "FFFFFF" if (ls["l2GlowMatchColor"] and ls["l2Color"] == "F2F2F2") else (ls["l2Color"] if ls["l2GlowMatchColor"] else ls["l2GlowColor"])
+    l1_gbgr = rgb_to_ass_bgr(l1_ghex)
+    l2_gbgr = rgb_to_ass_bgr(l2_ghex)
+    sw_bgr = rgb_to_ass_bgr(ls["sweepColor"])
+    rose_bgr = rgb_to_ass_bgr("FFF4F5")
+
+    l1_op = (ls["l1Opacity"] / 100.0) * master_op
+    l2_op = (ls["l2Opacity"] / 100.0) * master_op
+    l1_gstr = (ls["l1GlowIntensity"] / 100.0) * (ls["l1GlowOpacity"] / 100.0) * l1_op
+    l2_gstr = (ls["l2GlowIntensity"] / 100.0) * (ls["l2GlowOpacity"] / 100.0) * l2_op
+    l1_r = ls["l1GlowRadius"] * scale_x
+    l2_r = ls["l2GlowRadius"] * scale_x
+    mb = round(ls["microBlur"] * scale_x, 1)
+
+    sweep_on = bool(ls["sweepEnabled"]) and ls["sweepIntensity"] > 0
+    sw_dur = max(300, int(ls["sweepDurationMs"]))
+    l1_idxs = lines[0] if lines else []
+    l1_starts = [word_starts_ms[i] for i in l1_idxs]
+    l1_end_ms = max((timings[i]["a1"] for i in l1_idxs), default=dur_ms * 0.5)
+
+    def _word_sweep_window(wi: int, tm: dict):
+        if not sweep_on:
+            return None
+        uw = u_pos.get(wi, 0.5)
+        if ls["sweepMode"] == "static":
+            if abs(uw - 0.5) <= max(0.22, (ls["sweepWidth"] / 100.0) * 0.75):
+                return (tm["a0"], max(tm["a1"], (tm["a0"] + tm["d0"]) // 2), tm["d0"])
+            return None
+        # Sample sweep_center_u to find when beam peaks on this word
+        best_t, best_d = None, 99.0
+        step = max(25, dur_ms // 28)
+        t_cur = tm["a0"]
+        t_lim = max(tm["a1"] + 60, tm["d0"])
+        while t_cur <= t_lim:
+            uc = light_sweep.sweep_center_u(t_cur, l1_starts, l1_end_ms, dur_ms, ls)
+            d = abs(uc - uw)
+            if d < best_d:
+                best_d, best_t = d, t_cur
+            t_cur += step
+        if best_t is None or best_d > max(0.32, ls["sweepWidth"] / 100.0):
+            return None
+        half_ms = max(90, int(round(sw_dur * (ls["sweepWidth"] / 100.0) * 0.55)))
+        w0 = max(tm["a0"], best_t - half_ms)
+        w1 = min(dur_ms, best_t + half_ms)
+        if w1 <= w0 + 20:
+            w1 = min(dur_ms, w0 + 120)
+        return (w0, max(w0 + 10, min(w1 - 10, best_t)), w1)
+
+    ev = []
+    for i in range(len(g)):
+        is_l1 = (line_indices[i] == 0)
+        t_txt = l1_cand[i] if is_l1 else l2_cand[i]
+        cx, cy = coords[i]
+        tm = timings[i]
+        sz = s1 if is_l1 else s2
+        sp = sp1 if is_l1 else sp2
+        fn = fn1 if is_l1 else fn2
+        bold_tag = "\\b1" if is_l1 else "\\b0"
+        line_op = l1_op if is_l1 else l2_op
+        if line_op <= 0.005:
+            continue
+        common = f"\\an5\\fn{fn}{bold_tag}\\fs{sz}\\fsp{sp:.1f}"
+
+        # Layer 0: Soft Black Ambient Shadow
+        if sh_op > 0.005:
+            sh_a = _cg_alpha_hex(sh_op * (ls["l1Opacity"] if is_l1 else ls["l2Opacity"]) / 100.0)
+            sh_f = _cg_t(tm["a0"], tm["a1"], acc_in, f"\\alpha{sh_a}")
+            if tm["has_exit"]:
+                sh_f += _cg_t(tm["d0"], tm["d1"], acc_out, "\\alpha&HFF&")
+            ev.append(
+                f"Dialogue: 0,{ts_s},{ts_e},Cap,,0,0,0,,{{{common}\\pos({cx + sdx:.1f},{cy + sdy:.1f})"
+                f"\\bord{sh_bord}\\shad0\\blur{sh_blur}\\1c&H{sh_bgr}&\\3c&H{sh_bgr}&\\alpha&HFF&{sh_f}}}{t_txt}"
+            )
+
+        # Layer 1: Optional Chromatic Aberration (Glow & Edges / Sweep-Reactive)
+        if ca_on and ls["caScope"] in ("glow_edges", "sweep_reactive"):
+            ca_f = _cg_t(tm["a0"], tm["a1"], acc_in, f"\\alpha{ca_alpha}")
+            if tm["has_exit"]:
+                ca_f += _cg_t(tm["d0"], tm["d1"], acc_out, "\\alpha&HFF&")
+            ca_blur = round(max(1.2 * scale_x, 2.5 * scale_x), 1)
+            ev.append(
+                f"Dialogue: 1,{ts_s},{ts_e},Cap,,0,0,0,,{{{common}\\pos({cx - cdx:.1f},{cy - cdy:.1f})"
+                f"\\bord1.5\\shad0\\blur{ca_blur}\\1c&H{ca_red_bgr}&\\3c&H{ca_red_bgr}&\\alpha&HFF&{ca_f}}}{t_txt}"
+            )
+            ev.append(
+                f"Dialogue: 1,{ts_s},{ts_e},Cap,,0,0,0,,{{{common}\\pos({cx + cdx:.1f},{cy + cdy:.1f})"
+                f"\\bord1.5\\shad0\\blur{ca_blur}\\1c&H{ca_cyan_bgr}&\\3c&H{ca_cyan_bgr}&\\alpha&HFF&{ca_f}}}{t_txt}"
+            )
+
+        # Layers 2 & 3: 3-Pass Inverse-Square Deep Glow
+        gstr = l1_gstr if is_l1 else l2_gstr
+        grad = l1_r if is_l1 else l2_r
+        gbgr = l1_gbgr if is_l1 else l2_gbgr
+        sw_win = _word_sweep_window(i, tm) if is_l1 else None
+
+        if gstr > 0.005 and grad > 0.2:
+            passes = [
+                (2, min(1.0, gstr * 0.42), round(grad * 1.15, 1), round(max(3.5 * scale_x, grad * 0.28), 1)),
+                (2, min(1.0, gstr * 0.72), round(grad * 0.56, 1), round(max(2.2 * scale_x, grad * 0.20), 1)),
+                (3, min(1.0, gstr * 0.95), round(max(2.0 * scale_x, grad * 0.18), 1), round(max(1.5 * scale_x, grad * 0.12), 1)),
+            ] if is_l1 else [
+                (2, min(1.0, gstr * 0.55), round(grad * 0.65, 1), round(max(1.8 * scale_x, grad * 0.18), 1)),
+                (3, min(1.0, gstr * 0.85), round(max(1.5 * scale_x, grad * 0.22), 1), round(max(1.0 * scale_x, grad * 0.10), 1)),
+            ]
+            for layer_i, p_op, p_blur, p_bord in passes:
+                gf = _cg_t(tm["ga0"], tm["ga1"], acc_in, f"\\alpha{_cg_alpha_hex(p_op)}")
+                if tm["has_exit"]:
+                    gf += _cg_t(tm["gd0"], tm["gd1"], acc_out, "\\alpha&HFF&")
+                # Sweep-driven halo shift toward rose-white on Line 1 tight/mid glow
+                if is_l1 and sw_win and ls["sweepGlowShift"] > 10 and layer_i == 3:
+                    w0, wp, w1 = sw_win
+                    gf += _cg_t(w0, wp, 0.7, f"\\1c&H{rose_bgr}&\\3c&H{rose_bgr}&")
+                    if ls["sweepMode"] != "static":
+                        gf += _cg_t(wp, w1, 1.3, f"\\1c&H{gbgr}&\\3c&H{gbgr}&")
+                ev.append(
+                    f"Dialogue: {layer_i},{ts_s},{ts_e},Cap,,0,0,0,,{{{common}\\pos({cx:.1f},{cy:.1f})"
+                    f"\\bord{p_bord}\\shad0\\blur{p_blur}\\1c&H{gbgr}&\\3c&H{gbgr}&\\alpha&HFF&{gf}}}{t_txt}"
+                )
+
+        # Layer 4: Core Fill (Line 1 Crimson + Clipped Light Sweep lift; Line 2 crisp Off-White)
+        core_bgr = l1_bgr if is_l1 else l2_bgr
+        core_a = _cg_alpha_hex(line_op)
+        init_b = f"\\blur{mb}" if (is_l1 and mb > 0) else "\\blur0"
+        in_body = f"\\alpha{core_a}" + ("\\blur0" if (is_l1 and mb > 0) else "")
+        cf = _cg_t(tm["a0"], tm["a1"], acc_in, in_body)
+        if is_l1 and sw_win:
+            w0, wp, w1 = sw_win
+            cf += _cg_t(w0, wp, 0.65, f"\\1c&H{sw_bgr}&")
+            if ls["sweepMode"] != "static":
+                cf += _cg_t(wp, w1, 1.35, f"\\1c&H{core_bgr}&")
+        if tm["has_exit"]:
+            cf += _cg_t(tm["d0"], tm["d1"], acc_out, "\\alpha&HFF&")
+        ev.append(
+            f"Dialogue: 4,{ts_s},{ts_e},Cap,,0,0,0,,{{{common}\\pos({cx:.1f},{cy:.1f})"
+            f"\\bord0\\shad0{init_b}\\1c&H{core_bgr}&\\alpha&HFF&{cf}}}{t_txt}"
+        )
+
+        # Layer 5: Optional Full-Text Chromatic Aberration
+        if ca_on and ls["caScope"] == "full_text":
+            ca_f = _cg_t(tm["a0"], tm["a1"], acc_in, f"\\alpha{ca_alpha}")
+            if tm["has_exit"]:
+                ca_f += _cg_t(tm["d0"], tm["d1"], acc_out, "\\alpha&HFF&")
+            ev.append(
+                f"Dialogue: 5,{ts_s},{ts_e},Cap,,0,0,0,,{{{common}\\pos({cx - cdx:.1f},{cy - cdy:.1f})"
+                f"\\bord0\\shad0\\blur0.8\\1c&H{ca_red_bgr}&\\alpha&HFF&{ca_f}}}{t_txt}"
+            )
+            ev.append(
+                f"Dialogue: 5,{ts_s},{ts_e},Cap,,0,0,0,,{{{common}\\pos({cx + cdx:.1f},{cy + cdy:.1f})"
+                f"\\bord0\\shad0\\blur0.8\\1c&H{ca_cyan_bgr}&\\alpha&HFF&{ca_f}}}{t_txt}"
+            )
+
+    return ev
+
+
+def _ls_whole_line_events(line_text, g_start, g_end, cap_y, size, f, st, play_w=W, play_h=H, wrap=False) -> list:
+    """Joined-script (Hindi/Urdu/non-Latin) fallback for Crimson Light Sweep."""
+    ls = light_sweep.clean_config(st.get("ls"))
+    scale_x = play_w / float(W)
+    dur_ms = max(120, int(round((g_end - g_start) * 1000)))
+    ts_s, ts_e = _ts(g_start), _ts(g_end)
+    tm = light_sweep.word_timings([0], [0], dur_ms, ls)[0]
+    raw_x = st.get("x")
+    cx = float(round(play_w * (max(0.0, min(100.0, float(raw_x))) / 100.0))) if raw_x is not None else play_w / 2.0
+    cy = cap_y - f.cap_shift(size)
+    master_op = ls["masterOpacity"] / 100.0
+    l1_bgr = rgb_to_ass_bgr(ls["l1Color"])
+    l1_gbgr = rgb_to_ass_bgr(ls["l1Color"] if ls["l1GlowMatchColor"] else ls["l1GlowColor"])
+    sh_bgr = rgb_to_ass_bgr(ls["shadowColor"])
+    sdx, sdy = light_sweep.shadow_offset(ls["shadowDistance"] * scale_x, ls["shadowAngle"])
+    sh_blur = round(ls["shadowBlur"] * scale_x, 1)
+    sh_bord = round(max(3.0 * scale_x, sh_blur * 0.34), 1) if sh_blur > 0 else 0.0
+    qtag = "\\q0" if wrap else ""
+    mgn = "60,60,0" if wrap else "0,0,0"
+    common = f"\\an5{qtag}\\fs{size}"
+    ev = []
+    if ls["shadowOpacity"] > 0 and master_op > 0.005:
+        sh_f = _cg_t(tm["a0"], tm["a1"], 0.55, f"\\alpha{_cg_alpha_hex((ls['shadowOpacity'] / 100.0) * master_op)}")
+        if tm["has_exit"]:
+            sh_f += _cg_t(tm["d0"], tm["d1"], 0.55, "\\alpha&HFF&")
+        ev.append(
+            f"Dialogue: 0,{ts_s},{ts_e},Cap,,{mgn},,{{"
+            f"{common}\\pos({cx + sdx:.1f},{cy + sdy:.1f})\\bord{sh_bord}\\shad0\\blur{sh_blur}"
+            f"\\1c&H{sh_bgr}&\\3c&H{sh_bgr}&\\alpha&HFF&{sh_f}}}{line_text}"
+        )
+    gstr = (ls["l1GlowIntensity"] / 100.0) * (ls["l1GlowOpacity"] / 100.0) * master_op
+    if gstr > 0.005:
+        gf = _cg_t(tm["ga0"], tm["ga1"], 0.55, f"\\alpha{_cg_alpha_hex(min(1.0, gstr * 0.85))}")
+        if tm["has_exit"]:
+            gf += _cg_t(tm["gd0"], tm["gd1"], 0.55, "\\alpha&HFF&")
+        ev.append(
+            f"Dialogue: 2,{ts_s},{ts_e},Cap,,{mgn},,{{"
+            f"{common}\\pos({cx:.1f},{cy:.1f})\\bord4\\shad0\\blur{round(ls['l1GlowRadius'] * scale_x * 0.65, 1)}"
+            f"\\1c&H{l1_gbgr}&\\3c&H{l1_gbgr}&\\alpha&HFF&{gf}}}{line_text}"
+        )
+    cf = _cg_t(tm["a0"], tm["a1"], 0.55, f"\\alpha{_cg_alpha_hex((ls['l1Opacity'] / 100.0) * master_op)}")
+    if tm["has_exit"]:
+        cf += _cg_t(tm["d0"], tm["d1"], 0.55, "\\alpha&HFF&")
+    ev.append(
+        f"Dialogue: 4,{ts_s},{ts_e},Cap,,{mgn},,{{"
+        f"{common}\\pos({cx:.1f},{cy:.1f})\\bord0\\shad0\\blur0\\1c&H{l1_bgr}&\\alpha&HFF&{cf}}}{line_text}"
+    )
+    return ev
+
+
 def _cap_style(cap):
     """A template's caption settings (or an old style name) as what the caption drawing below needs."""
     if not isinstance(cap, dict):
@@ -711,14 +1052,16 @@ def _cap_style(cap):
     pop = cap["pop"] if cap["anim"] == "pop" else 100
     is_neon = cap["anim"] == "neon"
     is_cg = cap["anim"] == "cinematic_glow"
-    no_base_edge = is_neon or is_cg
+    is_ls = cap["anim"] == "light_sweep"
+    no_base_edge = is_neon or is_cg or is_ls
     return {"font": cap["font"], "size": size, "base": rgb_to_ass_bgr(cap["color"]), "active": rgb_to_ass_bgr(cap["hi"]),
             "strong": rgb_to_ass_bgr(cap["key"]), "hi_rgb": cap["hi"], "color_rgb": cap["color"],
             "outline": 0 if no_base_edge else cap["outline"], "shadow": 0 if no_base_edge else (4 if cap["shadow"] else 0),
             "pop": pop, "upper": cap["upper"], "per": cap["per"], "anim": cap["anim"], "bg": cap["bg"], "bgc": rgb_to_ass_bgr(cap["bgc"]),
             "hue_shift": cap["hue_shift"], "two_tone": cap["two_tone"], "glow": cap["glow"],
             "italic": cap["italic"], "wipe": cap["wipe"], "x": cap.get("x"), "y": cap.get("y"),
-            "cg": cap.get("cinematicGlow") if is_cg else None}
+            "cg": cap.get("cinematicGlow") if is_cg else None,
+            "ls": cap.get("lightSweep") if is_ls else None}
 
 
 def _round_box(x0, y0, x1, y1, r):
@@ -764,7 +1107,7 @@ def _placed(groups, places, start):
 
 
 def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y, note="", info=None, show_hook=True, hook_look=None,
-              script="", places=None, play_w=W, play_h=H) -> str:
+              script="", places=None, play_w=W, play_h=H, skip_ls_ass=False) -> str:
     """style_name: a template's caption settings (dict), or one of the old style names. script: "ur" or "hi" when the
     captions are in Urdu or Hindi script. places: where the captions go over time, when the layout changes."""
     st = _cap_style(style_name)
@@ -776,6 +1119,17 @@ def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y, not
             f"[PeakCut] Caption render: anim={st['anim']} lines={cg_log.get('lineCount', '2')} "
             f"kw_on={bool(cg_log.get('keywordHighlight', False))} kw_color=#{cg_log.get('keywordColor', '22C55E')} "
             f"glow={cg_log.get('glowIntensity', 100)}% shadow={cg_log.get('shadowOpacity', 52)}% "
+            f"pos=({pos_x_pct}%,{pos_y_pct}%)",
+            flush=True,
+        )
+    elif st["anim"] == "light_sweep":
+        ls_log = st.get("ls") or {}
+        print(
+            f"[PeakCut] Caption render: anim=light_sweep l1=#{ls_log.get('l1Color', 'E8141C')} "
+            f"l2=#{ls_log.get('l2Color', 'F2F2F2')} "
+            f"sweep={'on' if ls_log.get('sweepEnabled', True) else 'off'} "
+            f"ca={'on' if ls_log.get('caEnabled', False) else 'off'} "
+            f"glow={ls_log.get('l1GlowIntensity', 100)}% shadow={ls_log.get('shadowOpacity', 74)}% "
             f"pos=({pos_x_pct}%,{pos_y_pct}%)",
             flush=True,
         )
@@ -819,12 +1173,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             ns = max(26, int(ns * 940 / nf.width(note, ns)))
         ny = ((info or {}).get("bottom") or hook_y) + 50
         ev.append(f"Dialogue: 4,{_ts(0)},{_ts(dur)},Note,,0,0,0,,{{\\an5\\pos({W // 2},{ny:.0f})\\fs{ns}}}{note}")
-    f = _Font.get(st["font"])
+    if skip_ls_ass and st["anim"] == "light_sweep":
+        return head + "\n".join(ev) + "\n"
+    f = _ls_measure_font(st["font"]) if st["anim"] == "light_sweep" else _Font.get(st["font"])
     inside = [dict(w, w=_clean(w["w"])) for w in words if w["s"] >= start - 0.05 and w["s"] < end]
     inside = sorted((w for w in inside if w["w"]), key=lambda w: w["s"])
     for i, w in enumerate(inside[:-1]):
         w["e"] = max(w["s"], min(w["e"], inside[i + 1]["s"]))
-    cg_max_chars = max(48, st["per"] * 10) if st["anim"] == "cinematic_glow" else (28 if st["anim"] == "neon" and st["two_tone"] and st["per"] >= 2 else 16)
+    if st["anim"] == "cinematic_glow":
+        cg_max_chars = max(48, st["per"] * 10)
+    elif st["anim"] == "light_sweep":
+        cg_max_chars = max(46, st["per"] * 10)
+    else:
+        cg_max_chars = 28 if st["anim"] == "neon" and st["two_tone"] and st["per"] >= 2 else 16
     groups = _groups(inside, st["per"], max_chars=cg_max_chars)
     spots = None
     if places and groups:
@@ -855,6 +1216,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if st["anim"] == "cinematic_glow":
                 ev.extend(_cg_whole_line_events(" ".join(texts), g_start, g_end, cap_y, size, f, st, play_w, play_h))
                 continue
+            if st["anim"] == "light_sweep":
+                ev.extend(_ls_whole_line_events(" ".join(texts), g_start, g_end, cap_y, size, f, st, play_w, play_h))
+                continue
             marks = [max(g_start, x["s"] - start) for x in g] + [g_end]
             if st["anim"] == "none":
                 ev.append(f"Dialogue: 1,{_ts(g_start)},{_ts(g_end)},Cap,,0,0,0,,{{{pos}}}{line(-1)}")
@@ -868,7 +1232,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         return head + "\n".join(ev) + "\n"
     for gi, g in enumerate(groups):
         g_start = max(0.0, g[0]["s"] - start)
-        tail = max(0.25, st["cg"]["disappearMs"] / 1000.0) if st["anim"] == "cinematic_glow" and st.get("cg") else 0.25
+        if st["anim"] == "cinematic_glow" and st.get("cg"):
+            tail = max(0.25, st["cg"]["disappearMs"] / 1000.0)
+        elif st["anim"] == "light_sweep" and st.get("ls"):
+            tail = max(0.18, st["ls"]["exitMs"] / 1000.0 + 0.12)
+        else:
+            tail = 0.25
         g_end = min(g[-1]["e"] + tail, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end, end) - start
         if spots:
             cap_y, until = spots[gi]
@@ -886,6 +1255,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             fs = max(44, min(int(st["size"] * 0.7), int(1500 / max(1, len(line)) * 1.6)))
             if st["anim"] == "cinematic_glow":
                 ev.extend(_cg_whole_line_events(line, g_start, g_end, cap_y, fs, f, st, play_w, play_h, wrap=True))
+            elif st["anim"] == "light_sweep":
+                ev.extend(_ls_whole_line_events(line, g_start, g_end, cap_y, fs, f, st, play_w, play_h, wrap=True))
             else:
                 ev.append(f"Dialogue: 1,{_ts(g_start)},{_ts(g_end)},Cap,,60,60,0,,{{\\an5\\pos({W // 2},{cap_y:.0f})\\q0\\fs{fs}}}{line}")
             continue
@@ -894,6 +1265,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             continue
         if st["anim"] == "cinematic_glow":
             ev.extend(_cg_group_events(g, texts, start, g_start, g_end, cap_y, f, st, strong, play_w, play_h))
+            continue
+        if st["anim"] == "light_sweep":
+            ev.extend(_ls_group_events(g, start, g_start, g_end, cap_y, st, play_w, play_h))
             continue
         size = st["size"]
         gap = f.width("n n", size) - 2 * f.width("n", size) + (2 * st["outline"] + 6) * size / st["size"] + (size * 0.2 if st["anim"] == "box" else 0)   # a space, plus room for both outlines
@@ -1371,32 +1745,49 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
         hook_y = int(out_h * look["hook"]["y"] / 100)
     info = {"emoji": []}
     show_caps = look["cap"]["show"] and clip.get("captions", True) is not False     # the style, and the captions switch
-    ass = build_ass(words if show_caps else [], start, end, clip.get("hook", ""), look["cap"], clip.get("highlight_words", []),
-                    hook_y, cap_y, note=extras.get("note", ""), info=info, show_hook=look["hook"]["show"],
-                    hook_look=look["hook"], script=clip.get("script") or "", places=places, play_w=out_w, play_h=out_h)
     # The clip is made in a short work folder and moved into place afterwards. The caption step of ffmpeg cannot
     # open files whose full path is longer than 260 characters on Windows, which a data folder deep inside other
     # folders easily reaches. Inside the work folder every name is short and relative (a drive colon would also
     # break the filter syntax).
     work = Path(tempfile.mkdtemp(prefix="pk"))
     try:
+        ls_overlay = None
+        if show_caps and look["cap"]["anim"] == "light_sweep" and not (clip.get("script") or "") and light_sweep.has_rgba_renderer():
+            try:
+                ls_overlay = light_sweep.render_overlay_video(
+                    words, start, end, look["cap"], out_w, out_h, cap_y,
+                    work / f"{name}.ls.mov", fps=config.OUT_FPS, creationflags=NO_WINDOW,
+                )
+            except Exception:  # noqa: BLE001 - fall back to multi-layer ASS if overlay pipe ever fails
+                traceback.print_exc()
+                ls_overlay = None
+        ass = build_ass(words if show_caps else [], start, end, clip.get("hook", ""), look["cap"], clip.get("highlight_words", []),
+                        hook_y, cap_y, note=extras.get("note", ""), info=info, show_hook=look["hook"]["show"],
+                        hook_look=look["hook"], script=clip.get("script") or "", places=places, play_w=out_w, play_h=out_h,
+                        skip_ls_ass=bool(ls_overlay))
         # The title and description are also written into the file itself, for any place that reads them from it.
         meta = {"title": clip.get("title") or "", "description": clip.get("description") or "", "comment": clip.get("description") or ""}
         got = _render_in(work, src, out_dir, name, start, end, layout, fg_h, ass, look, cam, crop, face, info, extras, meta,
                          picture=split.graph(podcast, crop) if podcast else "",
-                         fs_geo=fs_geo, src_size=(src_w, src_h))
+                         fs_geo=fs_geo, src_size=(src_w, src_h), ls_overlay=ls_overlay)
         return dict(got, layout=layout)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
 def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layout, fg_h, ass: str, look, cam, crop, face,
-               info, extras, meta, picture="", fs_geo=None, src_size=(1920, 1080)) -> dict:
+               info, extras, meta, picture="", fs_geo=None, src_size=(1920, 1080), ls_overlay=None) -> dict:
     global _qsv_ok
     (work / f"{name}.ass").write_text(ass, encoding="utf-8")
     (work / "f").mkdir()
     for f in config.FONTS_DIR.glob("*.ttf"):
         shutil.copyfile(f, work / "f" / f.name)
+    if look.get("cap", {}).get("anim") == "light_sweep" and not ls_overlay:
+        ls_cfg = light_sweep.clean_config(look["cap"].get("lightSweep"))
+        for fname, is_l2 in ((ls_cfg["l1Font"], False), (ls_cfg["l2Font"], True)):
+            fp = light_sweep.resolve_font_path(fname, is_line2=is_l2)
+            if fp.is_file() and not (work / "f" / fp.name).exists():
+                shutil.copyfile(fp, work / "f" / fp.name)
     more, last, n, frame = [], "v1", 1, {}
     out_w, out_h = (fs_geo["outW"], fs_geo["outH"]) if fs_geo else (W, H)
     if fs_geo:
@@ -1437,6 +1828,10 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
             fc += (f";[{n}:v]format=rgba,fade=t=in:st=0:d=0.16:alpha=1[e{i}];"
                    f"[{last}][e{i}]overlay={e['x']}:{e['y']}:shortest=1[ve{i}]")
             last, n = f"ve{i}", n + 1
+    if ls_overlay and Path(ls_overlay["path"]).is_file():
+        more += ["-i", ls_overlay["path"].name]
+        fc += f";[{last}][{n}:v]overlay={ls_overlay['x']}:{ls_overlay['y']}:shortest=1:format=auto[vls]"
+        last, n = "vls", n + 1
     base = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{end - start:.2f}", "-i", str(src), *more,
             "-filter_complex", fc, "-map", f"[{last}]", "-map", "0:a:0", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
             "-c:a", "aac", "-b:a", "160k", "-ar", "48000"]
