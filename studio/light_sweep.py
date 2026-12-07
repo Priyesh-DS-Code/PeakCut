@@ -154,6 +154,14 @@ def normalize_anim(anim, cap=None) -> str:
     return s
 
 
+def _all_bundled() -> dict:
+    try:
+        from . import templates
+        return {**BUNDLED_FONT_FILES, **templates.FONTS}
+    except Exception:
+        return BUNDLED_FONT_FILES
+
+
 def resolve_font_path(name: str, is_line2: bool = False) -> Path:
     """Safely resolve a .ttf font path across studio/fonts and OS serif fonts; never raises FileNotFoundError."""
     key = (str(name or ""), bool(is_line2))
@@ -161,8 +169,9 @@ def resolve_font_path(name: str, is_line2: bool = False) -> Path:
         return _FONT_PATH_CACHE[key]
     fonts_dir = Path(__file__).resolve().parent / "fonts"
     candidates = []
-    if name in BUNDLED_FONT_FILES:
-        candidates.append(fonts_dir / BUNDLED_FONT_FILES[name])
+    _bf = _all_bundled()
+    if name in _bf:
+        candidates.append(fonts_dir / _bf[name])
     if name in _SERIF_CANDIDATES:
         for c in _SERIF_CANDIDATES[name]:
             p = Path(c)
@@ -361,7 +370,7 @@ def clean_config(raw) -> dict:
         "splitBalance": _enum(_pick(raw, "splitBalance", "split_balance"), VALID_SPLIT_BALANCES, base["splitBalance"]),
         "lineGap": _flt(_pick(raw, "lineGap", "line_gap"), 0.0, 36.0, base["lineGap"], 1),
         # B. Line 1
-        "l1Font": l1_font if l1_font in KNOWN_FONTS else base["l1Font"],
+        "l1Font": l1_font if (l1_font in KNOWN_FONTS or l1_font in _all_bundled()) else base["l1Font"],
         "l1Size": _int(_pick(raw, "l1Size", "l1_size"), 36, 130, base["l1Size"]),
         "l1Opacity": _int(_pick(raw, "l1Opacity", "l1_opacity"), 0, 100, base["l1Opacity"]),
         "l1Color": _hex(_pick(raw, "l1Color", "l1_color"), base["l1Color"]),
@@ -370,7 +379,7 @@ def clean_config(raw) -> dict:
         "l1Bevel": _bool(_pick(raw, "l1Bevel", "l1_bevel", base["l1Bevel"]), base["l1Bevel"]),
         "l1BevelStrength": _int(_pick(raw, "l1BevelStrength", "l1_bevel_strength"), 0, 100, base["l1BevelStrength"]),
         # C. Line 2
-        "l2Font": l2_font if l2_font in KNOWN_FONTS else base["l2Font"],
+        "l2Font": l2_font if (l2_font in KNOWN_FONTS or l2_font in _all_bundled()) else base["l2Font"],
         "l2Size": _int(_pick(raw, "l2Size", "l2_size"), 28, 110, base["l2Size"]),
         "l2Opacity": _int(_pick(raw, "l2Opacity", "l2_opacity"), 0, 100, base["l2Opacity"]),
         "l2Color": _hex(_pick(raw, "l2Color", "l2_color"), base["l2Color"]),

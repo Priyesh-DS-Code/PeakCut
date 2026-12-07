@@ -17,7 +17,18 @@ from . import cinematic_glow, config, ctx, framed_split, light_sweep
 FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins-Black.ttf", "Anton": "Anton-Regular.ttf",
          "Archivo Black": "ArchivoBlack-Regular.ttf", "Bebas Neue": "BebasNeue-Regular.ttf", "Bangers": "Bangers-Regular.ttf",
          "Luckiest Guy": "LuckiestGuy-Regular.ttf", "Lilita One": "LilitaOne-Regular.ttf", "Titan One": "TitanOne-Regular.ttf",
-         "Permanent Marker": "PermanentMarker-Regular.ttf", "Righteous": "Righteous-Regular.ttf"}
+         "Permanent Marker": "PermanentMarker-Regular.ttf", "Righteous": "Righteous-Regular.ttf",
+         "Akira Expanded Super Bold": "Akira-Expanded-Demo.ttf",
+         "Authentica": "Authentica.ttf",
+         "Autography": "Autography.ttf",
+         "Bebas Kai": "BebasKai.ttf",
+         "C059 Bold": "C059-Bold.ttf",
+         "C059 Roman": "C059-Roman.ttf",
+         "Clust": "clust.ttf",
+         "Cluts PERSONAL USED": "ClutsPersonalUsed-mL7lj.ttf",
+         "Handwind": "Handwind.ttf",
+         "Sharpen": "Sharpen.ttf",
+         "Sign Style DEMO": "Sign Style DEMO.ttf"}
 # how the word being said stands out: grows in its colour, sits in a box of that colour, the said words fill with it, or nothing
 ANIMS = {"pop": "Pop", "box": "Box", "fill": "Fill", "none": "Plain", "neon": "Neon Glow", "cinematic_glow": "Glow Wave", "light_sweep": "Light Sweep"}
 LAYOUTS = ("blur", "zoom", "crop", "left", "right", "fit", "split", "gameplay", "podcast", "framed_split")
