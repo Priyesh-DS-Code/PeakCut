@@ -2176,6 +2176,16 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .cg-sub{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
 .cg-rng-b{width:60px !important}
 .cg-pos-b{width:96px !important;white-space:nowrap}
+.pos-unit{height:28px;padding:0 8px;border:1px solid var(--line-2);border-radius:8px;background:#fff;color:var(--text);font-size:12px;font-weight:500;cursor:pointer;flex:none}
+.pos-unit:focus{border-color:var(--brand);outline:none}
+.tpe-rng.pos-rng{max-width:296px;gap:8px}
+.tpe-rng.pos-rng input[type="range"]{min-width:72px}
+.pos-num-wrap{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:8px;background:#fff;height:30px;padding:0 7px;gap:3px;flex:none;width:86px;transition:border-color .15s ease}
+.pos-num-wrap:focus-within{border-color:var(--brand)}
+.pos-num{width:100%;min-width:0;border:0;background:transparent;color:var(--text);font-size:12.5px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;padding:0;-moz-appearance:textfield;appearance:textfield}
+.pos-num:focus{outline:none}
+.pos-num::-webkit-outer-spin-button,.pos-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pos-num-u{font-size:11px;font-weight:500;color:var(--faint);flex:none;user-select:none}
 /* Crimson Light Sweep (AE Deep Glow + CC Light Sweep + Chromatic Aberration) live canvas preview */
 .tp9-cap.ls{left:50%;right:auto;width:96%;max-width:96%;transform:translate(-50%,-50%);-webkit-text-stroke:0 !important;text-shadow:none !important;line-height:0;white-space:normal}
 .tp9-cap.ls.drag{cursor:move}
@@ -5635,8 +5645,8 @@ function cgHydrateCap(cap) {
     cap.outline = Math.round(cap.cinematicGlow.outline);
     const rx = cap.x ?? cap.posX ?? cap.pos_x;
     const ry = cap.y ?? cap.posY ?? cap.pos_y;
-    cap.x = rx != null && Number.isFinite(Number(rx)) ? Math.max(0, Math.min(100, Math.round(Number(rx) * 10) / 10)) : 50;
-    if (ry != null && Number.isFinite(Number(ry))) cap.y = Math.max(0, Math.min(100, Math.round(Number(ry) * 10) / 10));
+    cap.x = rx != null && Number.isFinite(Number(rx)) ? Math.max(0, Math.min(100, Math.round(Number(rx) * 1000) / 1000)) : 50;
+    if (ry != null && Number.isFinite(Number(ry))) cap.y = Math.max(0, Math.min(100, Math.round(Number(ry) * 1000) / 1000));
   }
   return cap;
 }
@@ -6160,8 +6170,8 @@ function lsHydrateCap(cap) {
     cap.upper = ls.l1Case === "upper";
     const rawX = cap.x != null ? cap.x : (cap.posX != null ? cap.posX : cap.pos_x);
     const rawY = cap.y != null ? cap.y : (cap.posY != null ? cap.posY : cap.pos_y);
-    cap.x = rawX != null && isFinite(Number(rawX)) ? Math.max(0, Math.min(100, Math.round(Number(rawX) * 10) / 10)) : 50;
-    cap.y = rawY != null && isFinite(Number(rawY)) ? Math.max(0, Math.min(100, Math.round(Number(rawY) * 10) / 10)) : 61;
+    cap.x = rawX != null && isFinite(Number(rawX)) ? Math.max(0, Math.min(100, Math.round(Number(rawX) * 1000) / 1000)) : 50;
+    cap.y = rawY != null && isFinite(Number(rawY)) ? Math.max(0, Math.min(100, Math.round(Number(rawY) * 1000) / 1000)) : 61;
     delete cap.posX; delete cap.posY; delete cap.pos_x; delete cap.pos_y;
     return cap;
   }
@@ -6615,7 +6625,7 @@ function tplCap(look, o = {}) {
     const cls = ["tp9-cap ls", o.edit ? "drag" : ""].filter(Boolean).join(" ");
     const isStatic = !o.play;
     const cfgAttr = isStatic ? ` data-ls-cfg="${esc(JSON.stringify(c))}" data-ls-static="1"` : "";
-    return `<div class="${cls}" data-drag="cap" data-name="Captions" data-ls-z="${z.toFixed(3)}"${o.mini ? ' data-ls-m="1"' : ""}${o.group != null ? ` data-g="${o.group}"` : ""}${cfgAttr} style="left:${capX.toFixed(2)}%;top:${capYVal.toFixed(2)}%"><canvas class="ls-cv" width="${o.mini ? 300 : 540}" height="${o.mini ? 156 : 240}"></canvas></div>`;
+    return `<div class="${cls}" data-drag="cap" data-name="Captions" data-ls-z="${z.toFixed(3)}"${o.mini ? ' data-ls-m="1"' : ""}${o.group != null ? ` data-g="${o.group}"` : ""}${cfgAttr} style="left:${capX.toFixed(3)}%;top:${capYVal.toFixed(3)}%"><canvas class="ls-cv" width="${o.mini ? 300 : 540}" height="${o.mini ? 156 : 240}"></canvas></div>`;
   }
   if (animKind === "cinematic_glow") {
     const gi = o.group != null ? o.group : 0;
@@ -6663,7 +6673,7 @@ function tplCap(look, o = {}) {
       return `<span class="cg-w" data-i="${wi}"${isKw ? ' data-kw="1"' : ""} style="--cc:#${coreHex};--gc:#${glowHex};${scStyle}"><span class="cg-s" aria-hidden="true" style="opacity:${initS}">${tEsc}</span><span class="cg-o" aria-hidden="true" style="opacity:${initO};${oExtra}">${tEsc}</span><span class="cg-i" aria-hidden="true" style="opacity:${initI};${iExtra}">${tEsc}</span><span class="cg-c" style="opacity:${initC}">${tEsc}</span></span>`;
     }).join(" ")}</span>`).join("");
     const capX = c.x != null ? Math.max(0, Math.min(100, Number(c.x))) : 50;
-    return `<div class="${cls}" data-drag="cap" data-name="Captions" data-cg-z="${z.toFixed(3)}"${o.mini ? ' data-cg-m="1"' : ""}${o.group != null ? ` data-g="${o.group}"` : ""} style="left:${capX.toFixed(2)}%;top:${(capY / outH * 100).toFixed(2)}%;font-family:'pcf ${esc(c.font)}',sans-serif;font-size:${tplPx(em)};${vars}">${c.bg ? `<span class="cbg" style="background:#${c.bgc};padding:${tplPx(em * .16)} ${tplPx(em * .3)};border-radius:${tplPx(em * .24)}">${inner}</span>` : inner}</div>`;
+    return `<div class="${cls}" data-drag="cap" data-name="Captions" data-cg-z="${z.toFixed(3)}"${o.mini ? ' data-cg-m="1"' : ""}${o.group != null ? ` data-g="${o.group}"` : ""} style="left:${capX.toFixed(3)}%;top:${(capY / outH * 100).toFixed(3)}%;font-family:'pcf ${esc(c.font)}',sans-serif;font-size:${tplPx(em)};${vars}">${c.bg ? `<span class="cbg" style="background:#${c.bgc};padding:${tplPx(em * .16)} ${tplPx(em * .3)};border-radius:${tplPx(em * .24)}">${inner}</span>` : inner}</div>`;
   }
   const em = c.size * (S.tpl.em?.[c.font] || .72) * z, n = Math.max(1, Math.min(c.per, 5));
   const groups = Math.max(1, Math.floor(TPL_WORDS.length / n));
@@ -7310,18 +7320,7 @@ function tplCtl() {
             ${cgSeg("italicMode", "Italic mode", cg.italicMode, [["upright", "Upright"], ["italic", "Italic"], ["auto", "Auto Emphasis"]])}
             ${cgRange("outline", "Optional outline", 0, 6, 0.5, cg.outline, v => Number(v) ? Number(v) + " px" : "None")}
             ${cg.outline > 0 ? cgColor("outlineColor", "Outline color", cg.outlineColor, CG_SHADOW_SWATCHES) : ""}
-            ${(() => {
-              const cgGeo = tplGeo(E.look), cgOutW = cgGeo.outW || 1080, cgOutH = cgGeo.outH || 1920;
-              const curX = c.x != null ? Math.max(0, Math.min(100, Number(c.x))) : 50;
-              const curY = c.y != null ? Math.max(0, Math.min(100, Number(c.y))) : Math.round(cgGeo.cap / cgOutH * 1000) / 10;
-              const fmtPos = (v, dim) => { const n = Math.round(Number(v) * 10) / 10; return `${n}% (${Math.round(dim * n / 100)} px)`; };
-              const atCenter = Math.abs(curX - 50) < 0.05 && Math.abs(curY - 50) < 0.05;
-              return `<div class="cg-sub">
-                <div class="tpe-row"><span>Place</span><div class="tpe-place">${atCenter ? "<b>Centered</b>" : `<button type="button" class="btn sm ghost" data-act="cgposreset">Reset Center</button>`}</div></div>
-                ${cgRange("cap.x", "Horizontal (X Axis)", 0, 100, 0.5, curX, v => fmtPos(v, cgOutW), {cls: "cg-pos-b"})}
-                ${cgRange("cap.y", "Vertical (Y Axis)", 0, 100, 0.5, curY, v => fmtPos(v, cgOutH), {cls: "cg-pos-b"})}
-              </div>`;
-            })()}
+            ${tplPosControls("cg", c, tplGeo(E.look))}
           </div>
         </div>`;
     }
@@ -7340,11 +7339,6 @@ function tplCtl() {
         `<div class="fs-chips">${items.map(([k, l]) => `<button type="button" class="fs-chip${String(cur) === String(k) ? " on" : ""}" data-ls-b="${path}" data-v="${k}">${l}</button>`).join("")}</div>`;
       const lsFontSel = (path, label, cur) =>
         `<div class="tpe-row"><span>${label}</span><select class="ls-sel" data-ls-sel="${path}">${lsFonts.map(f => `<option value="${esc(f)}"${cur === f ? " selected" : ""}>${esc(f)}</option>`).join("")}</select></div>`;
-      const lsGeo = tplGeo(E.look), lsOutW = lsGeo.outW || 1080, lsOutH = lsGeo.outH || 1920;
-      const curX = c.x != null ? Math.max(0, Math.min(100, Number(c.x))) : 50;
-      const curY = c.y != null ? Math.max(0, Math.min(100, Number(c.y))) : 61;
-      const fmtPos = (v, dim) => { const n = Math.round(Number(v) * 10) / 10; return `${n}% (${Math.round(dim * n / 100)} px)`; };
-      const atDef = Math.abs(curX - 50) < 0.05 && Math.abs(curY - 61) < 0.05;
       const spFmt = v => (Number(v) > 0 ? "+" : "") + Number(v) + " px";
       const angFmt = v => (Number(v) > 0 ? "+" : "") + Math.round(Number(v)) + "°";
 
@@ -7379,11 +7373,7 @@ function tplCtl() {
             <div class="tpe-row"><span>Split balance</span></div>
             ${lsChips("splitBalance", ls.splitBalance, [["balanced", "Balanced 2-Line"], ["top_short", "Top Short / Bottom Long"], ["top_long", "Top Long / Bottom Short"], ["pause", "Natural Pause"]])}
             ${lsRange("masterOpacity", "Master opacity", 0, 100, 1, ls.masterOpacity, v => Math.round(v) + "%")}
-            <div class="cg-sub">
-              <div class="tpe-row"><span>Place</span><div class="tpe-place" data-ls-place>${atDef ? "<b>Default (50%, 61%)</b>" : `<button type="button" class="btn sm ghost" data-act="lsposreset">Reset Default</button>`}</div></div>
-              ${lsRange("cap.x", "Horizontal (X Axis)", 0, 100, 0.5, curX, v => fmtPos(v, lsOutW), {cls: "cg-pos-b"})}
-              ${lsRange("cap.y", "Vertical (Y Axis)", 0, 100, 0.5, curY, v => fmtPos(v, lsOutH), {cls: "cg-pos-b"})}
-            </div>
+            ${tplPosControls("ls", c, tplGeo(E.look))}
           </div>
 
           <div class="fs-card"><div class="fs-card-h"><b>D. Deep Glow (Same-Word-Color Bloom)</b></div>
@@ -7596,6 +7586,102 @@ function fsSet(path, v, rebuild = false) {
   tplPaint();
   if (rebuild) tplCtl();
 }
+const POS_UNIT_KEY = "peakcut_pos_unit";
+function getPosUnit() {
+  try { return localStorage.getItem(POS_UNIT_KEY) === "pct" ? "pct" : "px"; } catch { return "px"; }
+}
+function setPosUnit(u) {
+  const clean = u === "pct" ? "pct" : "px";
+  try { localStorage.setItem(POS_UNIT_KEY, clean); } catch {}
+  return clean;
+}
+function posClampPct(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n * 1000) / 1000)) : 50;
+}
+function posPctToPx(pct, dim) {
+  return Math.max(0, Math.min(dim, Math.round((posClampPct(pct) / 100) * dim)));
+}
+function posPxToPct(px, dim) {
+  const clamped = Math.max(0, Math.min(dim, Math.round(Number(px))));
+  return posClampPct((clamped / Math.max(1, dim)) * 100);
+}
+function posFmtPct(pct) {
+  return String(Number(posClampPct(pct).toFixed(3)));
+}
+function tplPosResetHtml(effect, curX, curY, outW, outH, unit) {
+  if (effect === "cg") {
+    const atDef = unit === "px"
+      ? posPctToPx(curX, outW) === posPctToPx(50, outW) && posPctToPx(curY, outH) === posPctToPx(50, outH)
+      : Math.abs(curX - 50) < 0.01 && Math.abs(curY - 50) < 0.01;
+    return atDef ? "<b>Centered</b>" : `<button type="button" class="btn sm ghost" data-act="cgposreset">Reset Center</button>`;
+  }
+  const atDef = unit === "px"
+    ? posPctToPx(curX, outW) === posPctToPx(50, outW) && posPctToPx(curY, outH) === posPctToPx(61, outH)
+    : Math.abs(curX - 50) < 0.01 && Math.abs(curY - 61) < 0.01;
+  const lbl = unit === "px" ? `Default (${posPctToPx(50, outW)}, ${posPctToPx(61, outH)} px)` : "Default (50%, 61%)";
+  return atDef ? `<b>${lbl}</b>` : `<button type="button" class="btn sm ghost" data-act="lsposreset">Reset Default</button>`;
+}
+function tplPosControls(effect, cap, geo) {
+  const outW = geo?.outW || 1080, outH = geo?.outH || 1920;
+  const unit = getPosUnit(), isPx = unit === "px";
+  const curX = cap.x != null ? posClampPct(cap.x) : 50;
+  const curY = cap.y != null ? posClampPct(cap.y) : (effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100));
+  const row = (axis, label, pct, dim) => {
+    const max = isPx ? dim : 100;
+    const step = isPx ? 1 : 0.05;
+    const val = isPx ? String(posPctToPx(pct, dim)) : posFmtPct(pct);
+    const uTxt = isPx ? "px" : "%";
+    return `<div class="tpe-row"><span>${label}</span><div class="tpe-rng pos-rng"><input type="range" min="0" max="${max}" step="${step}" value="${val}" data-pos-r="${effect}:${axis}" aria-label="${label}"><div class="pos-num-wrap"><input type="number" class="pos-num" min="0" max="${max}" step="${step}" value="${val}" data-pos-n="${effect}:${axis}" aria-label="${label} value"><span class="pos-num-u">${uTxt}</span></div></div></div>`;
+  };
+  return `<div class="cg-sub">
+    <div class="tpe-row"><span>Place</span><div class="tpe-place"><span data-pos-reset="${effect}">${tplPosResetHtml(effect, curX, curY, outW, outH, unit)}</span><select class="pos-unit" data-pos-unit="${effect}" aria-label="Position unit"><option value="px"${isPx ? " selected" : ""}>Pixels (px)</option><option value="pct"${!isPx ? " selected" : ""}>Percentage (%)</option></select></div></div>
+    ${row("x", "Horizontal (X Axis)", curX, outW)}
+    ${row("y", "Vertical (Y Axis)", curY, outH)}
+  </div>`;
+}
+function applyPosControl(effect, axis, rawVal, fromNumeric, commit) {
+  const E = S.tplEdit; if (!E) return;
+  const geo = tplGeo(E.look), outW = geo.outW || 1080, outH = geo.outH || 1920;
+  const dim = axis === "x" ? outW : outH, unit = getPosUnit(), isPx = unit === "px";
+  const cap = E.look.cap;
+  const rng = $(`#tpectl [data-pos-r="${effect}:${axis}"]`);
+  const num = $(`#tpectl [data-pos-n="${effect}:${axis}"]`);
+  const trimmed = String(rawVal ?? "").trim();
+  if (trimmed === "" || !Number.isFinite(Number(trimmed))) {
+    if (commit) {
+      const curPct = axis === "x"
+        ? (cap.x != null ? posClampPct(cap.x) : 50)
+        : (cap.y != null ? posClampPct(cap.y) : (effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100)));
+      const disp = isPx ? String(posPctToPx(curPct, dim)) : posFmtPct(curPct);
+      if (num) num.value = disp;
+      if (rng) rng.value = disp;
+    }
+    return;
+  }
+  const parsed = Number(trimmed);
+  let pct, disp;
+  if (isPx) {
+    const px = Math.max(0, Math.min(dim, Math.round(parsed)));
+    pct = posPxToPct(px, dim);
+    disp = String(px);
+  } else {
+    pct = posClampPct(parsed);
+    disp = posFmtPct(pct);
+  }
+  if (effect === "cg") cgSet("cap." + axis, pct, false);
+  else lsSet("cap." + axis, pct, false);
+  if (fromNumeric) {
+    if (rng) rng.value = disp;
+    if (commit && num) num.value = disp;
+  } else {
+    if (num) num.value = disp;
+  }
+  const curX = cap.x != null ? posClampPct(cap.x) : 50;
+  const curY = cap.y != null ? posClampPct(cap.y) : (effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100));
+  const rst = $(`#tpectl [data-pos-reset="${effect}"]`);
+  if (rst) rst.innerHTML = tplPosResetHtml(effect, curX, curY, outW, outH, unit);
+}
 function cgSet(path, v, rebuild = false) {
   const E = S.tplEdit; if (!E) return;
   const cap = E.look.cap;
@@ -7604,13 +7690,13 @@ function cgSet(path, v, rebuild = false) {
   else if (path === "cap.size") cap.size = Math.max(32, Math.min(120, Math.round(Number(v) || 62)));
   else if (path === "cap.upper") cap.upper = !!v;
   else if (path === "cap.x" || path === "cap.y") {
-    const pct = Math.max(0, Math.min(100, Math.round(Number(v) * 10) / 10));
+    const pct = posClampPct(v);
     if (path === "cap.x") cap.x = pct; else cap.y = pct;
     E.dirty = true;
     const el = $("#tpestage .tp9-cap.cg");
     if (el && !rebuild) {
-      if (path === "cap.x") el.style.left = pct.toFixed(2) + "%";
-      else el.style.top = pct.toFixed(2) + "%";
+      if (path === "cap.x") el.style.left = pct.toFixed(3) + "%";
+      else el.style.top = pct.toFixed(3) + "%";
       return;
     }
     tplPaint();
@@ -7631,13 +7717,13 @@ function lsSet(path, v, rebuild = false) {
   const cap = E.look.cap;
   cap.lightSweep = cleanLightSweepConfig(cap.lightSweep);
   if (path === "cap.x" || path === "cap.y") {
-    const pct = Math.max(0, Math.min(100, Math.round(Number(v) * 10) / 10));
+    const pct = posClampPct(v);
     if (path === "cap.x") cap.x = pct; else cap.y = pct;
     E.dirty = true;
     const el = $("#tpestage .tp9-cap.ls");
     if (el && !rebuild) {
-      if (path === "cap.x") el.style.left = pct.toFixed(2) + "%";
-      else el.style.top = pct.toFixed(2) + "%";
+      if (path === "cap.x") el.style.left = pct.toFixed(3) + "%";
+      else el.style.top = pct.toFixed(3) + "%";
       return;
     }
     tplPaint();
@@ -7716,19 +7802,24 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => {
   const t = e.target; if (!S.tplEdit) return;
   if (t.id === "tpe_name") { S.tplEdit.name = t.value; S.tplEdit.dirty = true; return; }
+  if (t.dataset.posR) {
+    const [eff, axis] = t.dataset.posR.split(":");
+    applyPosControl(eff, axis, t.value, false, false);
+    return;
+  }
+  if (t.dataset.posN) {
+    const [eff, axis] = t.dataset.posN.split(":");
+    applyPosControl(eff, axis, t.value, true, false);
+    return;
+  }
   if (t.dataset.lsR) {
     const p = t.dataset.lsR, val = Number(t.value);
     const prevLs = cleanLightSweepConfig(S.tplEdit.look.cap.lightSweep);
     const prevDist = prevLs.shadowDistance;
-    const prevDef = (p === "cap.x" || p === "cap.y") && Math.abs((S.tplEdit.look.cap.x ?? 50) - 50) < 0.05 && Math.abs((S.tplEdit.look.cap.y ?? 61) - 61) < 0.05;
     lsSet(p, val, false);
     const b = t.nextElementSibling;
     if (b) {
-      if (p === "cap.x" || p === "cap.y") {
-        const geo = tplGeo(S.tplEdit.look), dim = p === "cap.x" ? (geo.outW || 1080) : (geo.outH || 1920);
-        const n = Math.round(val * 10) / 10;
-        b.textContent = `${n}% (${Math.round(dim * n / 100)} px)`;
-      } else if (p === "l1AppearMs" || p === "l2AppearMs" || p === "exitMs" || p === "sweepDurationMs") b.textContent = Math.round(val) + " ms";
+      if (p === "l1AppearMs" || p === "l2AppearMs" || p === "exitMs" || p === "sweepDurationMs") b.textContent = Math.round(val) + " ms";
       else if (p === "sweepAngle") b.textContent = (val > 0 ? "+" : "") + Math.round(val) + "°";
       else if (p === "shadowAngle" || p === "caAngle") b.textContent = Math.round(val) + "°";
       else if (p === "maxWords") b.textContent = Math.round(val) + " words";
@@ -7737,12 +7828,7 @@ document.addEventListener("input", e => {
       else if (p === "l1Size" || p === "l2Size" || p === "lineGap" || p === "l1GlowRadius" || p === "l2GlowRadius" || p === "shadowBlur" || p === "shadowDistance" || p === "caDistance") b.textContent = Number(val) + " px";
       else b.textContent = Math.round(val) + "%";
     }
-    const nowDef = (p === "cap.x" || p === "cap.y") && Math.abs((S.tplEdit.look.cap.x ?? 50) - 50) < 0.05 && Math.abs((S.tplEdit.look.cap.y ?? 61) - 61) < 0.05;
     if (p === "shadowDistance" && (val > 0) !== (prevDist > 0)) { tplCtl(); return; }
-    if ((p === "cap.x" || p === "cap.y") && prevDef !== nowDef) {
-      const placeEl = $("#tpectl [data-ls-place]");
-      if (placeEl) placeEl.innerHTML = nowDef ? "<b>Default (50%, 61%)</b>" : `<button type="button" class="btn sm ghost" data-act="lsposreset">Reset Default</button>`;
-    }
     return;
   }
   if (t.dataset.lsC) {
@@ -7765,15 +7851,10 @@ document.addEventListener("input", e => {
     const p = t.dataset.cgR, val = Number(t.value);
     const prevCg = cleanCinematicGlowConfig(S.tplEdit.look.cap.cinematicGlow);
     const prevDist = prevCg.shadowDistance, prevOut = prevCg.outline;
-    const prevCentered = (p === "cap.x" || p === "cap.y") && Math.abs((S.tplEdit.look.cap.x ?? 50) - 50) < 0.05 && Math.abs((S.tplEdit.look.cap.y ?? 50) - 50) < 0.05;
     cgSet(p, val, false);
     const b = t.nextElementSibling;
     if (b) {
-      if (p === "cap.x" || p === "cap.y") {
-        const geo = tplGeo(S.tplEdit.look), dim = p === "cap.x" ? (geo.outW || 1080) : (geo.outH || 1920);
-        const n = Math.round(val * 10) / 10;
-        b.textContent = `${n}% (${Math.round(dim * n / 100)} px)`;
-      } else if (p === "appearMs" || p === "disappearMs") b.textContent = Math.round(val) + " ms";
+      if (p === "appearMs" || p === "disappearMs") b.textContent = Math.round(val) + " ms";
       else if (p === "shadowAngle") b.textContent = Math.round(val) + "°";
       else if (p === "lineHeight") b.textContent = Number(val).toFixed(2);
       else if (p === "maxWords") b.textContent = Math.round(val) + " words";
@@ -7785,14 +7866,9 @@ document.addEventListener("input", e => {
       else if (p === "breathingStrength") b.textContent = Number(val) + "%";
       else b.textContent = Math.round(val) + "%";
     }
-    const nowCentered = (p === "cap.x" || p === "cap.y") && Math.abs((S.tplEdit.look.cap.x ?? 50) - 50) < 0.05 && Math.abs((S.tplEdit.look.cap.y ?? 50) - 50) < 0.05;
     if ((p === "shadowDistance" && (val > 0) !== (prevDist > 0))
-      || (p === "outline" && (val > 0) !== (prevOut > 0))
-      || ((p === "cap.x" || p === "cap.y") && prevCentered !== nowCentered)) {
-      const placeEl = $("#tpectl .cg-sub .tpe-place");
-      if (p === "cap.x" || p === "cap.y") {
-        if (placeEl) placeEl.innerHTML = nowCentered ? "<b>Centered</b>" : `<button type="button" class="btn sm ghost" data-act="cgposreset">Reset Center</button>`;
-      } else tplCtl();
+      || (p === "outline" && (val > 0) !== (prevOut > 0))) {
+      tplCtl();
     }
     return;
   }
@@ -7871,6 +7947,12 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target; if (!S.tplEdit) return;
+  if (t.dataset.posUnit) { setPosUnit(t.value); tplCtl(); return; }
+  if (t.dataset.posN) {
+    const [eff, axis] = t.dataset.posN.split(":");
+    applyPosControl(eff, axis, t.value, true, true);
+    return;
+  }
   if (t.dataset.lsT) { lsSet(t.dataset.lsT, t.checked, true); return; }
   if (t.dataset.lsSel) { lsSet(t.dataset.lsSel, t.value, true); return; }
   if (t.dataset.lsC || t.dataset.lsHex) { tplCtl(); return; }
@@ -7880,6 +7962,17 @@ document.addEventListener("change", e => {
   if (t.dataset.fsC || t.dataset.fsHex) { tplCtl(); return; }
   if (t.dataset.tt) { tplSet(t.dataset.tt, t.checked); tplCtl(); }
   if (t.dataset.tc) tplCtl();
+});
+document.addEventListener("focusout", e => {
+  const t = e.target; if (!S.tplEdit || !t?.dataset?.posN) return;
+  const [eff, axis] = t.dataset.posN.split(":");
+  applyPosControl(eff, axis, t.value, true, true);
+});
+document.addEventListener("keydown", e => {
+  const t = e.target; if (!S.tplEdit || !t?.dataset?.posN || e.key !== "Enter") return;
+  e.preventDefault();
+  const [eff, axis] = t.dataset.posN.split(":");
+  applyPosControl(eff, axis, t.value, true, true);
 });
 // Where the streamer's camera is in their stream: a picture of it with the box on top, to move and resize.
 // Styles with a "Streamer cam" box put this part of the stream there.
@@ -7999,21 +8092,35 @@ document.addEventListener("pointerdown", e => {
   stage.classList.add("dragging"); el.setPointerCapture(e.pointerId);
   const move = ev => {
     if (isFreeXYCap) {
+      const unit = getPosUnit();
       let vx = Math.max(0, Math.min(100, (ev.clientX - grabDx - r.left) / r.width * 100));
       let vy = Math.max(0, Math.min(100, (ev.clientY - grabDy - r.top) / r.height * 100));
       const snapX = Math.abs(vx - 50) < 1.8 ? 50 : null;
       const snapY = [15, 50, 80].find(g => Math.abs(g - vy) < 1.8);
       if (snapX != null) vx = snapX;
       if (snapY != null) vy = snapY;
-      vx = Math.round(vx * 10) / 10; vy = Math.round(vy * 10) / 10;
+      if (unit === "px") {
+        vx = snapX != null ? snapX : posPxToPct(posPctToPx(vx, outW), outW);
+        vy = snapY != null ? snapY : posPxToPct(posPctToPx(vy, outH), outH);
+      } else {
+        vx = snapX != null ? snapX : posClampPct(Math.round(vx * 20) / 20);
+        vy = snapY != null ? snapY : posClampPct(Math.round(vy * 20) / 20);
+      }
       if (guide) { guide.hidden = snapY == null; if (snapY != null) guide.style.top = snapY + "%"; }
       if (guideV) { guideV.hidden = snapX == null; if (snapX != null) guideV.style.left = snapX + "%"; }
-      el.style.left = vx + "%"; el.style.top = vy + "%";
+      el.style.left = vx.toFixed(3) + "%"; el.style.top = vy.toFixed(3) + "%";
       S.tplEdit.look.cap.x = vx; S.tplEdit.look.cap.y = vy; S.tplEdit.dirty = true;
-      const attr = isLsDrag ? "data-ls-r" : "data-cg-r";
-      const rx = $(`#tpectl [${attr}="cap.x"]`), ry = $(`#tpectl [${attr}="cap.y"]`);
-      if (rx) { rx.value = vx; if (rx.nextElementSibling) rx.nextElementSibling.textContent = `${vx}% (${Math.round(outW * vx / 100)} px)`; }
-      if (ry) { ry.value = vy; if (ry.nextElementSibling) ry.nextElementSibling.textContent = `${vy}% (${Math.round(outH * vy / 100)} px)`; }
+      const eff = isLsDrag ? "ls" : "cg";
+      const dispX = unit === "px" ? String(posPctToPx(vx, outW)) : posFmtPct(vx);
+      const dispY = unit === "px" ? String(posPctToPx(vy, outH)) : posFmtPct(vy);
+      const rx = $(`#tpectl [data-pos-r="${eff}:x"]`), ry = $(`#tpectl [data-pos-r="${eff}:y"]`);
+      const nx = $(`#tpectl [data-pos-n="${eff}:x"]`), ny = $(`#tpectl [data-pos-n="${eff}:y"]`);
+      if (rx) rx.value = dispX;
+      if (ry) ry.value = dispY;
+      if (nx) nx.value = dispX;
+      if (ny) ny.value = dispY;
+      const rst = $(`#tpectl [data-pos-reset="${eff}"]`);
+      if (rst) rst.innerHTML = tplPosResetHtml(eff, vx, vy, outW, outH, unit);
       return;
     }
     let v = Math.max(5, Math.min(95, (ev.clientY - r.top) / r.height * 100));

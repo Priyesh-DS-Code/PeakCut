@@ -112,7 +112,7 @@ def _pct_full(v):
     if v in (None, "", "auto"):
         return None
     try:
-        return max(0.0, min(100.0, round(float(v), 1)))
+        return max(0.0, min(100.0, round(float(v), 3)))
     except (TypeError, ValueError):
         return None
 
