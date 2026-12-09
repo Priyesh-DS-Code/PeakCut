@@ -11,7 +11,7 @@ import secrets
 import threading
 from pathlib import Path
 
-from . import cinematic_glow, config, ctx, framed_split, light_sweep
+from . import cinematic_glow, config, ctx, framed_split, light_sweep, text_overlay
 
 # The fonts a caption can use: the name the renderer knows it by -> the file in studio/fonts
 FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins-Black.ttf", "Anton": "Anton-Regular.ttf",
@@ -211,6 +211,13 @@ def clean_look(raw) -> dict:
            "layout": layout}
     if layout == "framed_split" or isinstance(raw.get("framedSplitConfig"), dict):
         out["framedSplitConfig"] = framed_split.clean_config(raw.get("framedSplitConfig"))
+    raw_txt = (raw.get("textOverlay") if isinstance(raw.get("textOverlay"), dict)
+               else raw.get("text_overlay") if isinstance(raw.get("text_overlay"), dict)
+               else None)
+    if raw_txt is not None:
+        cleaned_txt = text_overlay.clean_config(raw_txt)
+        if cleaned_txt["show"] or cleaned_txt["text"] or cleaned_txt != text_overlay.default_config():
+            out["textOverlay"] = cleaned_txt
     return out
 
 
@@ -479,11 +486,10 @@ def sample() -> tuple:
             return mp4, jpg
     tmp = d / "style-sample.tmp.mp4"
 
-    def make(inp):
-        subprocess.run(["ffmpeg", "-y", "-v", "error", *inp, "-an", "-vf", "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=24",
-                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(tmp)],
-                       capture_output=True, timeout=120, creationflags=media.NO_WINDOW)
-        return tmp.is_file() and tmp.stat().st_size > 20000          # a real few seconds of video, not an empty file
+    from . import render
+
+    def make(inp, allow_cuda_decode=True):
+        return render.encode_sample(inp, tmp, allow_cuda_decode=allow_cuda_decode)
 
     ok, key = False, "colours"
     for src in cands:
@@ -495,10 +501,10 @@ def sample() -> tuple:
         if dur < 3:
             continue
         start = max(0.0, min(dur * 0.3, dur - SAMPLE_SECONDS - 1)) if dur > SAMPLE_SECONDS + 2 else 0.0
-        if make(["-ss", f"{start:.1f}", "-t", str(SAMPLE_SECONDS), "-i", src]):
+        if make(["-ss", f"{start:.1f}", "-t", str(SAMPLE_SECONDS), "-i", src], allow_cuda_decode=True):
             ok, key = True, src
             break
-    if not ok and not make(["-f", "lavfi", "-i", f"gradients=s=640x360:c0=0x5B3B2C:c1=0xC26A3A:c2=0x3A5A6B:c3=0xFF8B33:speed=0.03:d={SAMPLE_SECONDS}"]):
+    if not ok and not make(["-f", "lavfi", "-i", f"gradients=s=640x360:c0=0x5B3B2C:c1=0xC26A3A:c2=0x3A5A6B:c3=0xFF8B33:speed=0.03:d={SAMPLE_SECONDS}"], allow_cuda_decode=False):
         raise RuntimeError("Couldn't make the style preview video")
     tmp.replace(mp4)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "0", "-i", str(mp4), "-frames:v", "1", "-q:v", "4", str(jpg)],

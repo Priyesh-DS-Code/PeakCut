@@ -2113,8 +2113,8 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tp9-cap .cbg{display:inline-block;-webkit-text-stroke:inherit}
 .tp9-hook{transition:none}
 .tp9 .drag::after{content:attr(data-name);position:absolute;left:50%;top:0;transform:translate(-50%,calc(-100% - 2.2cqw));font:700 11px/1 system-ui,sans-serif;color:#fff;background:var(--brand);padding:4px 7px;border-radius:6px;-webkit-text-stroke:0;text-shadow:none;letter-spacing:0;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s ease}
-.tp9 .drag:hover::after,.tp9.f-hook .tp9-hook.drag::after,.tp9.f-cap .tp9-cap.drag::after{opacity:1}
-.tp9.f-hook .tp9-hook.drag,.tp9.f-cap .tp9-cap.drag{outline:1px dashed rgba(255,255,255,.9);outline-offset:1.4cqw}
+.tp9 .drag:hover::after,.tp9.f-hook .tp9-hook.drag::after,.tp9.f-cap .tp9-cap.drag::after,.tp9.f-txt .tp9-txt.drag::after{opacity:1}
+.tp9.f-hook .tp9-hook.drag,.tp9.f-cap .tp9-cap.drag,.tp9.f-txt .tp9-txt.drag{outline:1px dashed rgba(255,255,255,.9);outline-offset:1.4cqw}
 .tp9-cap.drag{left:auto;right:auto;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%}
 /* ---- the streamer cam */
 .tp9-cam{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5cqw;background:rgba(124,58,237,.55);border:.5cqw dashed rgba(255,255,255,.85);color:rgba(255,255,255,.92);border-radius:1.6cqw;overflow:hidden;z-index:1}
@@ -2140,7 +2140,7 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .camf-box b{position:absolute;left:16px;top:0;background:var(--brand);color:#fff;font-size:11px;padding:2px 6px;border-radius:0 0 6px 6px}
 @media (max-width:700px){.camf{grid-template-columns:1fr}}
 /* captions and the heading always sit over the cam and 4:5 Split Bar separator, as they do in the clip */
-.tp9-cap,.tp9-hook{z-index:4}.tp9 .tp9-guide,.tp9 .tp9-guide-v{z-index:5}
+.tp9-cap,.tp9-hook{z-index:4}.tp9-txt{position:absolute;transform:translate(-50%,-50%);z-index:5;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:visible}.tp9-txt.drag{cursor:move;touch-action:none;pointer-events:auto;min-width:22px;min-height:22px}.tp9-txt .txt-cv{position:relative;flex:none;max-width:none;max-height:none;pointer-events:none;display:block}.tp9 .tp9-guide,.tp9 .tp9-guide-v{z-index:6}
 .tp9-cam.real{background:transparent;border:0}
 .tp9-cam.real video,.tp9-cam.real img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tp9-cam.real b{position:absolute;left:1.6cqw;top:1.6cqw;background:var(--brand);color:#fff;padding:.9cqw 1.6cqw;border-radius:1cqw;font-size:2.8cqw}
@@ -2313,6 +2313,18 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .fs-disabled{opacity:.48;pointer-events:none}
 .fs-order{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--muted);margin:6px 0 10px}
 .fs-order span{font-size:12.5px;font-weight:600;color:var(--brand-ink)}
+/* ---- Persistent Text Overlay (4th Style Editor tab) */
+.txt-area{width:100%;min-height:66px;padding:9px 11px;border:1px solid var(--line-2);border-radius:10px;background:#fff;color:var(--text);font:500 13.5px/1.45 "Geist","Segoe UI",system-ui,sans-serif;resize:vertical;margin-top:6px}
+.txt-area:focus{border-color:var(--brand);outline:none}
+.txt-eff-card{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:8px;background:#fff}
+.txt-eff-card .tpe-tog{min-height:30px;padding:2px 0}
+.txt-eff-card .tpe-tog>span{font-weight:600;color:var(--brand-ink)}
+.txt-eff-body{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.txt-sub-h{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--line)}
+.txt-sub-h:first-child{margin-top:2px;padding-top:0;border-top:0}
+.txt-rng-num{max-width:296px;gap:8px}
+.txt-rng-num input[type="range"]{min-width:72px}
+.txt-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 </style>
 <script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
 <body>
@@ -6613,7 +6625,736 @@ function lsPaintAll(root = document) {
     lsRenderCanvas(cv, look.cap, elapsedMs, gi, mini, z);
   });
 }
-if (document.fonts?.ready) document.fonts.ready.then(() => lsPaintAll());
+if (document.fonts?.ready) document.fonts.ready.then(() => { lsPaintAll(); if (typeof txtInvalidateCache === "function") txtInvalidateCache(); txtPaintAll(); });
+// ---- Persistent Full-Video Text Overlay (AE Deep Glow linear-light multi-octave Canvas engine)
+const TXT_DEFAULT_FONT = "Poppins ExtraBold";
+const TXT_VALID_BLENDS = ["screen", "add", "lighten", "normal"];
+const TXT_VALID_CA_CH = ["rb", "rg", "gb"];
+const TXT_VALID_QUAL = ["fast", "balanced", "high"];
+const TXT_VALID_VIEWS = ["final", "glow_only", "input"];
+const TXT_VALID_CASES = ["as_typed", "upper", "lower"];
+const TXT_VALID_ALIGNS = ["left", "center", "right"];
+const TXT_QUAL_OCTAVES = {fast: 5, balanced: 6, high: 7};
+const TXT_COLOR_SWATCHES = ["FFFFFF", "FFF000", "FF8B33", "FF3C3C", "2CF5FF", "7CFF2B", "A78BFA", "0E1014"];
+const TXT_DARK_SWATCHES = ["000000", "0E1014", "1A1025", "2A1A12", "FFFFFF", "FF8B33"];
+
+function defaultTextOverlayConfig() {
+  return {
+    show: false,
+    text: "",
+    glowEnabled: false,
+    glowRadius: 220,
+    glowExposure: 0.35,
+    glowThreshold: 0,
+    glowThresholdSmooth: 25,
+    glowBlendMode: "screen",
+    glowGamma: 2.2,
+    glowAspectRatio: 1.0,
+    glowCaEnabled: false,
+    glowCaChannels: "rb",
+    glowCaAmount: 0.25,
+    glowTintEnabled: false,
+    glowTintColor: "FF8B33",
+    glowTintStrength: 50,
+    glowQuality: "balanced",
+    glowDither: true,
+    glowView: "final",
+    glowSourceOpacity: 100,
+    shadowEnabled: false,
+    shadowColor: "000000",
+    shadowOpacity: 70,
+    shadowBlur: 14,
+    shadowDistance: 3,
+    shadowAngle: 90,
+    outlineEnabled: false,
+    outlineColor: "000000",
+    outlineWidth: 3,
+    boxEnabled: false,
+    boxColor: "000000",
+    boxOpacity: 55,
+    boxPadding: 14,
+    boxRadius: 14,
+    font: TXT_DEFAULT_FONT,
+    size: 44,
+    color: "FFFFFF",
+    opacity: 85,
+    letterSpacing: 1,
+    textCase: "as_typed",
+    align: "center",
+    lineHeight: 1.2,
+    italic: false,
+    rotation: 0,
+    x: 50.0,
+    y: 90.0,
+  };
+}
+function txtHex(v, d) {
+  const s = String(v || "").trim().replace(/^#/, "").toUpperCase();
+  return /^[0-9A-F]{6}$/.test(s) ? s : d;
+}
+function txtInt(v, lo, hi, d) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : d;
+}
+function txtFlt(v, lo, hi, d, digits = 2) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return d;
+  const f = Math.pow(10, digits);
+  return Math.round(Math.max(lo, Math.min(hi, n)) * f) / f;
+}
+function txtBool(v, d) {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "number") return Boolean(v);
+  if (typeof v === "string") {
+    const low = v.trim().toLowerCase();
+    if (["1", "true", "yes", "on"].includes(low)) return true;
+    if (["0", "false", "no", "off"].includes(low)) return false;
+  }
+  return d;
+}
+function txtEnum(v, valid, d) {
+  const s = String(v || "").trim().toLowerCase();
+  return valid.includes(s) ? s : d;
+}
+function txtPick(raw, camel, snake, d) {
+  if (raw[camel] !== undefined && raw[camel] !== null) return raw[camel];
+  if (raw[snake] !== undefined && raw[snake] !== null) return raw[snake];
+  return d;
+}
+function cleanTextOverlayConfig(raw) {
+  const b = defaultTextOverlayConfig();
+  if (!raw || typeof raw !== "object") return b;
+  const knownFonts = Object.keys(S?.tpl?.fonts || {});
+  const fRaw = String(txtPick(raw, "font", "font_family", b.font) || "").trim();
+  const fontVal = (knownFonts.length ? knownFonts.includes(fRaw) : !!fRaw) ? fRaw : b.font;
+  const rawTxt = String(txtPick(raw, "text", "content", b.text) || "").replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+/g, "").slice(0, 300);
+  return {
+    show: txtBool(txtPick(raw, "show", "enabled", b.show), b.show),
+    text: rawTxt,
+    glowEnabled: txtBool(txtPick(raw, "glowEnabled", "glow_enabled", b.glowEnabled), b.glowEnabled),
+    glowRadius: txtInt(txtPick(raw, "glowRadius", "glow_radius"), 0, 500, b.glowRadius),
+    glowExposure: txtFlt(txtPick(raw, "glowExposure", "glow_exposure"), 0, 3, b.glowExposure, 2),
+    glowThreshold: txtInt(txtPick(raw, "glowThreshold", "glow_threshold"), 0, 100, b.glowThreshold),
+    glowThresholdSmooth: txtInt(txtPick(raw, "glowThresholdSmooth", "glow_threshold_smooth"), 0, 100, b.glowThresholdSmooth),
+    glowBlendMode: txtEnum(txtPick(raw, "glowBlendMode", "glow_blend_mode"), TXT_VALID_BLENDS, b.glowBlendMode),
+    glowGamma: txtFlt(txtPick(raw, "glowGamma", "glow_gamma"), 1, 3, b.glowGamma, 1),
+    glowAspectRatio: txtFlt(txtPick(raw, "glowAspectRatio", "glow_aspect_ratio"), 0.25, 4, b.glowAspectRatio, 2),
+    glowCaEnabled: txtBool(txtPick(raw, "glowCaEnabled", "glow_ca_enabled", b.glowCaEnabled), b.glowCaEnabled),
+    glowCaChannels: txtEnum(txtPick(raw, "glowCaChannels", "glow_ca_channels"), TXT_VALID_CA_CH, b.glowCaChannels),
+    glowCaAmount: txtFlt(txtPick(raw, "glowCaAmount", "glow_ca_amount"), 0, 5, b.glowCaAmount, 2),
+    glowTintEnabled: txtBool(txtPick(raw, "glowTintEnabled", "glow_tint_enabled", b.glowTintEnabled), b.glowTintEnabled),
+    glowTintColor: txtHex(txtPick(raw, "glowTintColor", "glow_tint_color"), b.glowTintColor),
+    glowTintStrength: txtInt(txtPick(raw, "glowTintStrength", "glow_tint_strength"), 0, 100, b.glowTintStrength),
+    glowQuality: txtEnum(txtPick(raw, "glowQuality", "glow_quality"), TXT_VALID_QUAL, b.glowQuality),
+    glowDither: txtBool(txtPick(raw, "glowDither", "glow_dither", b.glowDither), b.glowDither),
+    glowView: txtEnum(txtPick(raw, "glowView", "glow_view"), TXT_VALID_VIEWS, b.glowView),
+    glowSourceOpacity: txtInt(txtPick(raw, "glowSourceOpacity", "glow_source_opacity"), 0, 100, b.glowSourceOpacity),
+    shadowEnabled: txtBool(txtPick(raw, "shadowEnabled", "shadow_enabled", b.shadowEnabled), b.shadowEnabled),
+    shadowColor: txtHex(txtPick(raw, "shadowColor", "shadow_color"), b.shadowColor),
+    shadowOpacity: txtInt(txtPick(raw, "shadowOpacity", "shadow_opacity"), 0, 100, b.shadowOpacity),
+    shadowBlur: txtInt(txtPick(raw, "shadowBlur", "shadow_blur"), 0, 45, b.shadowBlur),
+    shadowDistance: txtInt(txtPick(raw, "shadowDistance", "shadow_distance"), 0, 30, b.shadowDistance),
+    shadowAngle: txtInt(txtPick(raw, "shadowAngle", "shadow_angle"), 0, 360, b.shadowAngle),
+    outlineEnabled: txtBool(txtPick(raw, "outlineEnabled", "outline_enabled", b.outlineEnabled), b.outlineEnabled),
+    outlineColor: txtHex(txtPick(raw, "outlineColor", "outline_color"), b.outlineColor),
+    outlineWidth: txtInt(txtPick(raw, "outlineWidth", "outline_width"), 1, 16, b.outlineWidth),
+    boxEnabled: txtBool(txtPick(raw, "boxEnabled", "box_enabled", b.boxEnabled), b.boxEnabled),
+    boxColor: txtHex(txtPick(raw, "boxColor", "box_color"), b.boxColor),
+    boxOpacity: txtInt(txtPick(raw, "boxOpacity", "box_opacity"), 0, 100, b.boxOpacity),
+    boxPadding: txtInt(txtPick(raw, "boxPadding", "box_padding"), 4, 40, b.boxPadding),
+    boxRadius: txtInt(txtPick(raw, "boxRadius", "box_radius"), 0, 50, b.boxRadius),
+    font: fontVal,
+    size: txtInt(txtPick(raw, "size", "font_size"), 16, 160, b.size),
+    color: txtHex(txtPick(raw, "color", "text_color"), b.color),
+    opacity: txtInt(txtPick(raw, "opacity", "master_opacity"), 0, 100, b.opacity),
+    letterSpacing: txtInt(txtPick(raw, "letterSpacing", "letter_spacing"), -4, 24, b.letterSpacing),
+    textCase: txtEnum(txtPick(raw, "textCase", "text_case"), TXT_VALID_CASES, b.textCase),
+    align: txtEnum(txtPick(raw, "align", "text_align"), TXT_VALID_ALIGNS, b.align),
+    lineHeight: txtFlt(txtPick(raw, "lineHeight", "line_height"), 0.9, 2.0, b.lineHeight, 2),
+    italic: txtBool(txtPick(raw, "italic", "is_italic", b.italic), b.italic),
+    rotation: txtInt(txtPick(raw, "rotation", "rotate"), -45, 45, b.rotation),
+    x: txtFlt(txtPick(raw, "x", "pos_x"), 0, 100, b.x, 3),
+    y: txtFlt(txtPick(raw, "y", "pos_y"), 0, 100, b.y, 3),
+  };
+}
+function txtApplyCase(text, mode) {
+  if (mode === "upper") return String(text || "").toUpperCase();
+  if (mode === "lower") return String(text || "").toLowerCase();
+  return String(text || "");
+}
+function txtShadowOffset(dist, angleDeg) {
+  const d = Math.max(0, Number(dist) || 0);
+  if (d <= 0.001) return [0, 0];
+  const rad = (Number(angleDeg) || 0) * Math.PI / 180;
+  return [Math.round(d * Math.cos(rad) * 100) / 100, Math.round(d * Math.sin(rad) * 100) / 100];
+}
+function txtAspectRadii(radius, ar) {
+  const r = Math.max(0, Number(radius) || 0);
+  const a = Math.max(0.25, Math.min(4.0, Number(ar) || 1.0));
+  const sq = Math.sqrt(a);
+  return [r * sq, r / sq];
+}
+function txtHexRgb(hex) {
+  const h = txtHex(hex, "FFFFFF");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+function txtGetCfg(look) {
+  return cleanTextOverlayConfig(look?.textOverlay || look?.text_overlay);
+}
+function txtScratch(key, w, h) {
+  window._txtBufs ||= {};
+  let cv = window._txtBufs[key];
+  if (!cv) { cv = document.createElement("canvas"); window._txtBufs[key] = cv; }
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return cv;
+}
+function txtDrawSpaced(ctx, text, x, y, sp, doStroke) {
+  if (Math.abs(sp) < 0.05 || text.length <= 1) {
+    if (doStroke) ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+    return;
+  }
+  let cx = x;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (doStroke) ctx.strokeText(ch, cx, y);
+    ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + sp;
+  }
+}
+function txtMeasureSpaced(ctx, text, sp) {
+  if (!text) return 0;
+  let w = ctx.measureText(text).width;
+  if (Math.abs(sp) >= 0.05 && text.length > 1) w += sp * (text.length - 1);
+  return Math.max(0, w);
+}
+function txtRoundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  ctx.lineTo(x + rr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+  ctx.lineTo(x, y + rr);
+  ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.closePath();
+}
+// ---------------------------------------------------------------------------
+// 100% Float32Array 3-Pass Sliding-Box Gaussian Blur + Reusable Pool + Cache
+// ---------------------------------------------------------------------------
+const TXT_OCTAVE_FRACS = {
+  5: [0.04, 0.10, 0.24, 0.52, 1.00],
+  6: [0.03, 0.07, 0.15, 0.30, 0.58, 1.00],
+  7: [0.025, 0.055, 0.11, 0.22, 0.42, 0.70, 1.00],
+};
+const _txtF32Pool = Object.create(null);
+function txtF32Buf(key, len) {
+  let b = _txtF32Pool[key];
+  if (!b || b.length < len) {
+    b = new Float32Array(len);
+    _txtF32Pool[key] = b;
+  }
+  return b.length === len ? b : b.subarray(0, len);
+}
+function txtBoxRadiiForSigma(sigma, n = 3) {
+  if (sigma <= 0.25) return [];
+  const wIdeal = Math.sqrt((12 * sigma * sigma / n) + 1);
+  let wl = Math.floor(wIdeal);
+  if ((wl & 1) === 0) wl -= 1;
+  wl = Math.max(1, wl);
+  const wu = wl + 2;
+  const mIdeal = (12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4);
+  const m = Math.round(mIdeal);
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(((i < m ? wl : wu) - 1) >> 1);
+  return out;
+}
+function txtBoxBlurH(src, dst, w, h, r) {
+  if (r <= 0) { dst.set(src); return; }
+  const inv = 1 / (2 * r + 1);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let acc = 0;
+    const initEnd = Math.min(w - 1, r);
+    for (let x = 0; x <= initEnd; x++) acc += src[row + x];
+    for (let x = 0; x < w; x++) {
+      dst[row + x] = acc * inv;
+      const addIdx = x + r + 1;
+      const subIdx = x - r;
+      if (addIdx < w) acc += src[row + addIdx];
+      if (subIdx >= 0) acc -= src[row + subIdx];
+    }
+  }
+}
+function txtBoxBlurV(src, dst, w, h, r) {
+  if (r <= 0) { dst.set(src); return; }
+  const inv = 1 / (2 * r + 1);
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    const initEnd = Math.min(h - 1, r);
+    for (let y = 0; y <= initEnd; y++) acc += src[y * w + x];
+    for (let y = 0; y < h; y++) {
+      dst[y * w + x] = acc * inv;
+      const addY = y + r + 1;
+      const subY = y - r;
+      if (addY < h) acc += src[addY * w + x];
+      if (subY >= 0) acc -= src[subY * w + x];
+    }
+  }
+}
+function txtBlur2DAnisoF32(src, tmpA, tmpB, w, h, sx, sy) {
+  const rxList = txtBoxRadiiForSigma(sx, 3);
+  const ryList = txtBoxRadiiForSigma(sy, 3);
+  let cur = src, alt = tmpA;
+  let wrote = false;
+  for (let i = 0; i < rxList.length; i++) {
+    const r = rxList[i];
+    if (r <= 0) continue;
+    txtBoxBlurH(cur, alt, w, h, r);
+    cur = alt;
+    alt = (cur === tmpA) ? tmpB : tmpA;
+    wrote = true;
+  }
+  for (let i = 0; i < ryList.length; i++) {
+    const r = ryList[i];
+    if (r <= 0) continue;
+    txtBoxBlurV(cur, alt, w, h, r);
+    cur = alt;
+    alt = (cur === tmpA) ? tmpB : tmpA;
+    wrote = true;
+  }
+  if (!wrote) { tmpA.set(src); return tmpA; }
+  return cur;
+}
+function txtApplyDeepGlow(srcCv, cfg, scale, outW, previewView) {
+  const w = srcCv.width, h = srcCv.height, npix = w * h;
+  if (previewView === "input") return srcCv;
+  const srcCtx = srcCv.getContext("2d", {willReadFrequently: true});
+  const srcImg = srcCtx.getImageData(0, 0, w, h);
+  const sd = srcImg.data;
+  const gamma = cfg.glowGamma, invGamma = 1 / gamma;
+  const toLin = txtF32Buf("lut_lin", 256);
+  for (let i = 0; i < 256; i++) toLin[i] = Math.pow(i / 255, gamma);
+
+  const th = cfg.glowThreshold / 100, sm = Math.max(0.02, cfg.glowThresholdSmooth / 100);
+  const lo = th - sm * 0.5, hi = th + sm * 0.5, invSpan = 1 / Math.max(1e-4, hi - lo);
+
+  // Reusable Float32Array linear-light buffers (ZERO 8-bit blur intermediates!)
+  const baseR = txtF32Buf("baseR", npix), baseG = txtF32Buf("baseG", npix), baseB = txtF32Buf("baseB", npix);
+  const glowR = txtF32Buf("glowR", npix), glowG = txtF32Buf("glowG", npix), glowB = txtF32Buf("glowB", npix);
+  const tmpA = txtF32Buf("tmpA", npix), tmpB = txtF32Buf("tmpB", npix);
+  glowR.fill(0); glowG.fill(0); glowB.fill(0);
+
+  let isGray = true;
+  for (let i = 0, p = 0; p < npix; p++, i += 4) {
+    const a = sd[i + 3] / 255;
+    if (a <= 0.002) { baseR[p] = baseG[p] = baseB[p] = 0; continue; }
+    let mask = 1;
+    if (th > 0.001) {
+      const lum = (0.2126 * sd[i] + 0.7152 * sd[i + 1] + 0.0722 * sd[i + 2]) / 255;
+      const t = Math.max(0, Math.min(1, (lum - lo) * invSpan));
+      mask = t * t * (3 - 2 * t);
+    }
+    const wgt = a * mask;
+    const r = toLin[sd[i]] * wgt, g = toLin[sd[i + 1]] * wgt, b = toLin[sd[i + 2]] * wgt;
+    baseR[p] = r; baseG[p] = g; baseB[p] = b;
+    if (isGray && (Math.abs(r - g) > 1e-4 || Math.abs(r - b) > 1e-4)) isGray = false;
+  }
+
+  const [rxMax, ryMax] = txtAspectRadii(cfg.glowRadius * scale, cfg.glowAspectRatio);
+  const octaves = TXT_QUAL_OCTAVES[cfg.glowQuality] || 6;
+  const fracs = TXT_OCTAVE_FRACS[octaves] || TXT_OCTAVE_FRACS[6];
+
+  if (cfg.glowExposure > 0.001 && (rxMax > 0.2 || ryMax > 0.2)) {
+    const rawW = []; let wSum = 0;
+    for (let k = 0; k < fracs.length; k++) { const wt = 1 / (1 + 0.45 * k * k); rawW.push(wt); wSum += wt; }
+
+    // All 5..7 octaves run on the SAME smooth Float32Array buffer (zero tiny mips, zero blocks)
+    for (let k = 0; k < fracs.length; k++) {
+      const sigX = rxMax * fracs[k] * 0.40;
+      const sigY = ryMax * fracs[k] * 0.40;
+      const wt = rawW[k] / wSum;
+      if (isGray) {
+        const bl = txtBlur2DAnisoF32(baseR, tmpA, tmpB, w, h, sigX, sigY);
+        for (let p = 0; p < npix; p++) {
+          const v = bl[p] * wt;
+          glowR[p] += v; glowG[p] += v; glowB[p] += v;
+        }
+      } else {
+        const blR = txtBlur2DAnisoF32(baseR, tmpA, tmpB, w, h, sigX, sigY);
+        for (let p = 0; p < npix; p++) glowR[p] += blR[p] * wt;
+        const blG = txtBlur2DAnisoF32(baseG, tmpA, tmpB, w, h, sigX, sigY);
+        for (let p = 0; p < npix; p++) glowG[p] += blG[p] * wt;
+        const blB = txtBlur2DAnisoF32(baseB, tmpA, tmpB, w, h, sigX, sigY);
+        for (let p = 0; p < npix; p++) glowB[p] += blB[p] * wt;
+      }
+    }
+
+    // Exposure in linear space + smooth shoulder highlight roll-off
+    const gain = cfg.glowExposure * 3.6;
+    for (let p = 0; p < npix; p++) {
+      const r = glowR[p] * gain, g = glowG[p] * gain, b = glowB[p] * gain;
+      glowR[p] = r / (1 + r * 0.45);
+      glowG[p] = g / (1 + g * 0.45);
+      glowB[p] = b / (1 + b * 0.45);
+    }
+
+    // Optional Tint in linear light
+    if (cfg.glowTintEnabled && cfg.glowTintStrength > 0) {
+      const [tr, tg, tb] = txtHexRgb(cfg.glowTintColor);
+      let tlr = Math.pow(tr / 255, gamma), tlg = Math.pow(tg / 255, gamma), tlb = Math.pow(tb / 255, gamma);
+      const tLum = 0.2126 * tlr + 0.7152 * tlg + 0.0722 * tlb;
+      if (tLum > 1e-4) { const inv = 1 / Math.max(0.35, tLum); tlr *= inv; tlg *= inv; tlb *= inv; }
+      const mix = cfg.glowTintStrength / 100, invM = 1 - mix;
+      for (let p = 0; p < npix; p++) {
+        const gl = 0.2126 * glowR[p] + 0.7152 * glowG[p] + 0.0722 * glowB[p];
+        glowR[p] = glowR[p] * invM + gl * tlr * mix;
+        glowG[p] = glowG[p] * invM + gl * tlg * mix;
+        glowB[p] = glowB[p] * invM + gl * tlb * mix;
+      }
+    }
+
+    // Glow-pass-only Chromatic Aberration (smooth Float32Array bilinear sub-pixel shift)
+    if (cfg.glowCaEnabled && cfg.glowCaAmount > 0.005) {
+      const amt = cfg.glowCaAmount / 100, sDelta = amt * 1.35;
+      const dxPx = Math.max(1.0 * scale, amt * outW * scale * 0.55);
+      const chans = [glowR, glowG, glowB];
+      const [cA, cB] = cfg.glowCaChannels === "rg" ? [0, 1] : cfg.glowCaChannels === "gb" ? [1, 2] : [0, 2];
+      const sampleShift = (srcArr, outArr, scF, dx) => {
+        outArr.fill(0);
+        const cx = (w - 1) * 0.5, cy = (h - 1) * 0.5, invS = 1 / Math.max(0.5, scF);
+        for (let y = 0; y < h; y++) {
+          const sy = (y - cy) * invS + cy;
+          if (sy < 0 || sy > h - 1) continue;
+          const y0 = Math.floor(sy), y1 = Math.min(h - 1, y0 + 1), wy = sy - y0, row0 = y0 * w, row1 = y1 * w;
+          for (let x = 0; x < w; x++) {
+            const sx = (x - cx) * invS + cx - dx;
+            if (sx < 0 || sx > w - 1) continue;
+            const x0 = Math.floor(sx), x1 = Math.min(w - 1, x0 + 1), wx = sx - x0;
+            const v0 = srcArr[row0 + x0] * (1 - wx) + srcArr[row0 + x1] * wx;
+            const v1 = srcArr[row1 + x0] * (1 - wx) + srcArr[row1 + x1] * wx;
+            outArr[y * w + x] = v0 * (1 - wy) + v1 * wy;
+          }
+        }
+      };
+      sampleShift(chans[cA], tmpA, 1 + sDelta, dxPx);
+      sampleShift(chans[cB], tmpB, Math.max(0.75, 1 - sDelta), -dxPx);
+      chans[cA].set(tmpA);
+      chans[cB].set(tmpB);
+    }
+  }
+
+  // Convert float32 linear glow -> exact sRGB (no coarse LUT banding) + emissive composite
+  const outCv = txtScratch("txt_glout", w, h), outCtx = outCv.getContext("2d");
+  const outImg = outCtx.createImageData(w, h), od = outImg.data;
+  const srcOp = cfg.glowSourceOpacity / 100, mode = cfg.glowBlendMode, doDither = !!cfg.glowDither;
+  const glowOnly = previewView === "glow_only";
+
+  for (let y = 0, p = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, p++, i += 4) {
+      const lr = glowR[p], lg = glowG[p], lb = glowB[p];
+      const gr = lr > 1e-6 ? Math.pow(Math.min(1, lr), invGamma) : 0;
+      const gg = lg > 1e-6 ? Math.pow(Math.min(1, lg), invGamma) : 0;
+      const gb = lb > 1e-6 ? Math.pow(Math.min(1, lb), invGamma) : 0;
+      const ga = Math.max(gr, gg, gb);
+
+      let cr, cg, cb, ca;
+      if (glowOnly) {
+        cr = gr; cg = gg; cb = gb; ca = ga;
+      } else {
+        const sa = (sd[i + 3] / 255) * srcOp;
+        const sr = (sd[i] / 255) * sa, sg = (sd[i + 1] / 255) * sa, sb = (sd[i + 2] / 255) * sa;
+        if (mode === "add") {
+          cr = Math.min(1, sr + gr); cg = Math.min(1, sg + gg); cb = Math.min(1, sb + gb);
+          ca = Math.min(1, sa + ga * (1 - sa));
+        } else if (mode === "lighten") {
+          cr = Math.max(sr, gr); cg = Math.max(sg, gg); cb = Math.max(sb, gb);
+          ca = Math.max(sa, ga);
+        } else if (mode === "normal") {
+          const inv = 1 - sa;
+          cr = sr + gr * inv; cg = sg + gg * inv; cb = sb + gb * inv;
+          ca = sa + ga * inv;
+        } else { // screen
+          cr = 1 - (1 - sr) * (1 - gr); cg = 1 - (1 - sg) * (1 - gg); cb = 1 - (1 - sb) * (1 - gb);
+          ca = sa + ga * (1 - sa);
+        }
+      }
+      const outA = Math.min(1, Math.max(ca, cr, cg, cb));
+      if (outA <= 1e-4) { od[i] = od[i + 1] = od[i + 2] = od[i + 3] = 0; continue; }
+      // Properly un-premultiply straight emissive RGB so faint white glow is (255,255,255,alpha)
+      let rr = Math.min(1, cr / outA), rg = Math.min(1, cg / outA), rb = Math.min(1, cb / outA), aa = outA;
+      if (doDither) {
+        const h1 = (((x * 1664525 + y * 1013904223) & 0xFFFF) / 65535);
+        const h2 = ((((x + 37) * 22695477 + (y + 91) * 1103515245) & 0xFFFF) / 65535);
+        const d = (h1 + h2 - 1.0) * (0.9 / 255);
+        rr += d; rg += d; rb += d; aa += d;
+      }
+      od[i] = Math.max(0, Math.min(255, Math.round(rr * 255)));
+      od[i + 1] = Math.max(0, Math.min(255, Math.round(rg * 255)));
+      od[i + 2] = Math.max(0, Math.min(255, Math.round(rb * 255)));
+      od[i + 3] = Math.max(0, Math.min(255, Math.round(aa * 255)));
+    }
+  }
+  outCtx.putImageData(outImg, 0, 0);
+  return outCv;
+}
+function txtRenderShadowF32(fgCv, cfg, scale) {
+  const w = fgCv.width, h = fgCv.height, npix = w * h;
+  const fgData = fgCv.getContext("2d", {willReadFrequently: true}).getImageData(0, 0, w, h).data;
+  const shSrc = txtF32Buf("shSrc", npix), tmpA = txtF32Buf("tmpA", npix), tmpB = txtF32Buf("tmpB", npix);
+  for (let i = 0, p = 0; p < npix; p++, i += 4) shSrc[p] = fgData[i + 3] / 255;
+  const shSig = cfg.shadowBlur * scale * 0.55;
+  const blurred = shSig > 0.25 ? txtBlur2DAnisoF32(shSrc, tmpA, tmpB, w, h, shSig, shSig) : shSrc;
+  const [sr, sg, sb] = txtHexRgb(cfg.shadowColor);
+  const op = cfg.shadowOpacity / 100;
+  const shCv = txtScratch("txt_sh", w, h), shCtx = shCv.getContext("2d");
+  const shImg = shCtx.createImageData(w, h), sd = shImg.data;
+  for (let i = 0, p = 0; p < npix; p++, i += 4) {
+    const a = Math.max(0, Math.min(255, Math.round(blurred[p] * op * 255)));
+    sd[i] = sr; sd[i + 1] = sg; sd[i + 2] = sb; sd[i + 3] = a;
+  }
+  shCtx.putImageData(shImg, 0, 0);
+  return shCv;
+}
+// Strict dirty-key visual cache (explicitly EXCLUDES x and y so dragging/playback is 0.0ms!)
+const _txtRenderCache = new Map();
+function txtInvalidateCache() {
+  _txtRenderCache.clear();
+  document.querySelectorAll(".tp9-txt").forEach(el => { delete el.dataset.txtRenderedKey; });
+}
+function txtVisualKey(cfg, outW, outH, mini, fastMode) {
+  // Explicitly omit x and y!
+  return JSON.stringify([
+    cfg.text, cfg.font, cfg.size, cfg.color, cfg.opacity,
+    cfg.letterSpacing, cfg.textCase, cfg.align, cfg.lineHeight, cfg.italic, cfg.rotation,
+    cfg.glowEnabled, cfg.glowRadius, cfg.glowExposure, cfg.glowThreshold, cfg.glowThresholdSmooth,
+    cfg.glowBlendMode, cfg.glowGamma, cfg.glowAspectRatio,
+    cfg.glowCaEnabled, cfg.glowCaChannels, cfg.glowCaAmount,
+    cfg.glowTintEnabled, cfg.glowTintColor, cfg.glowTintStrength,
+    cfg.glowQuality, cfg.glowDither, mini ? "final" : cfg.glowView, cfg.glowSourceOpacity,
+    cfg.shadowEnabled, cfg.shadowColor, cfg.shadowOpacity, cfg.shadowBlur, cfg.shadowDistance, cfg.shadowAngle,
+    cfg.outlineEnabled, cfg.outlineColor, cfg.outlineWidth,
+    cfg.boxEnabled, cfg.boxColor, cfg.boxOpacity, cfg.boxPadding, cfg.boxRadius,
+    outW, outH, mini ? 1 : 0, fastMode ? 1 : 0,
+  ]);
+}
+function txtBlitCached(el, cv, entry) {
+  el.style.width = entry.elW;
+  el.style.height = entry.elH;
+  cv.style.width = entry.cvW;
+  cv.style.height = entry.cvH;
+  if (cv.width !== entry.rw || cv.height !== entry.rh) { cv.width = entry.rw; cv.height = entry.rh; }
+  const ctx = cv.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, entry.rw, entry.rh);
+  ctx.drawImage(entry.cv, 0, 0);
+}
+function txtComputeCanvasLayout(refRotW, refRotH, refPadX, refPadY, outW, outH, mini, fastMode) {
+  const maxDim = mini ? 220 : (fastMode ? 320 : 540);
+  const refRw = Math.min(Math.round(outW * 1.6), Math.max(8, Math.ceil(refRotW + refPadX * 2)));
+  const refRh = Math.min(Math.round(outH * 1.6), Math.max(8, Math.ceil(refRotH + refPadY * 2)));
+  // ONE strict uniform scalar (scaleX === scaleY) so backing buffer never stretches on either axis
+  const baseScale = mini ? 0.22 : (fastMode ? 0.28 : 0.45);
+  const scale = Math.min(baseScale, maxDim / Math.max(refRw, refRh));
+  const rw = Math.max(8, Math.round(refRw * scale));
+  const rh = Math.max(8, Math.round(refRh * scale));
+  // Derive exact logical reference dimensions from (rw, rh) / scale so cssW/cssH === rw/rh identically
+  const logicalW = rw / scale;
+  const logicalH = rh / scale;
+  const tightW = Math.max(4, refRotW);
+  const tightH = Math.max(4, refRotH);
+  // Size both wrapper and canvas using container query width (100cqw === outW = 1080 ref px)
+  // so wrapper min-width/min-height can NEVER squash or stretch the canvas
+  const elW = ((tightW / outW) * 100).toFixed(4) + "cqw";
+  const elH = ((tightH / outW) * 100).toFixed(4) + "cqw";
+  const cvW = ((logicalW / outW) * 100).toFixed(4) + "cqw";
+  const cvH = ((logicalH / outW) * 100).toFixed(4) + "cqw";
+  return {scale, rw, rh, logicalW, logicalH, tightW, tightH, elW, elH, cvW, cvH};
+}
+function txtRenderOverlayEl(el, look, mini = false, fastMode = false) {
+  if (!el || !look) return;
+  const cv = el.querySelector(".txt-cv"); if (!cv) return;
+  const cfg = txtGetCfg(look);
+  if (!cfg.show || !cfg.text.trim() || cfg.opacity <= 0) {
+    cv.width = 2; cv.height = 2;
+    delete el.dataset.txtRenderedKey;
+    return;
+  }
+  const geo = tplGeo(look), outW = geo.outW || 1080, outH = geo.outH || 1920;
+  const key = txtVisualKey(cfg, outW, outH, mini, fastMode);
+  if (el.dataset.txtRenderedKey === key) return;
+  const cached = _txtRenderCache.get(key);
+  if (cached) {
+    txtBlitCached(el, cv, cached);
+    el.dataset.txtRenderedKey = key;
+    return;
+  }
+
+  // Base layout measurements at reference 1080x1920 scale
+  const textStr = txtApplyCase(cfg.text, cfg.textCase);
+  const lines = textStr.split("\n");
+  const refFontPx = Math.max(12, cfg.size);
+  const refSp = cfg.letterSpacing;
+  const refFontCss = `${cfg.italic ? "italic " : ""}${refFontPx.toFixed(2)}px "pcf ${cfg.font}", sans-serif`;
+
+  const mCv = txtScratch("txt_meas", 4, 4), mCtx = mCv.getContext("2d");
+  mCtx.font = refFontCss;
+  const refLineWs = lines.map(ln => txtMeasureSpaced(mCtx, ln, refSp));
+  const refMaxLineW = Math.max(4, ...refLineWs);
+  const refBaseLineH = refFontPx * 1.05;
+  const refStepY = refBaseLineH * cfg.lineHeight;
+  const refTextH = refBaseLineH + refStepY * Math.max(0, lines.length - 1);
+
+  const refItalic = cfg.italic ? refFontPx * 0.2 : 0;
+  const refOutline = cfg.outlineEnabled ? cfg.outlineWidth : 0;
+  const refBoxPad = cfg.boxEnabled ? cfg.boxPadding : 0;
+  const refBlockW = refMaxLineW + refItalic + refOutline * 2 + refBoxPad * 2;
+  const refBlockH = refTextH + refOutline * 2 + refBoxPad * 2;
+
+  const rotRad = (cfg.rotation || 0) * Math.PI / 180;
+  const absCos = Math.abs(Math.cos(rotRad)), absSin = Math.abs(Math.sin(rotRad));
+  const refRotW = refBlockW * absCos + refBlockH * absSin;
+  const refRotH = refBlockW * absSin + refBlockH * absCos;
+
+  let refGlowPadX = 0, refGlowPadY = 0;
+  if (cfg.glowEnabled && cfg.glowRadius > 0) {
+    const [rx, ry] = txtAspectRadii(cfg.glowRadius, cfg.glowAspectRatio);
+    refGlowPadX = Math.max(rx, ry) * 1.55;
+    refGlowPadY = Math.max(rx, ry) * 1.55;
+    if (cfg.glowCaEnabled && cfg.glowCaAmount > 0) {
+      const extra = (cfg.glowCaAmount / 100) * outW * 0.8 + 8;
+      refGlowPadX += extra; refGlowPadY += extra * 0.5;
+    }
+  }
+  let refShPadX = 0, refShPadY = 0;
+  if (cfg.shadowEnabled && cfg.shadowOpacity > 0) {
+    const [sdx, sdy] = txtShadowOffset(cfg.shadowDistance, cfg.shadowAngle);
+    const sb = cfg.shadowBlur * 2.2;
+    refShPadX = Math.abs(sdx) + sb; refShPadY = Math.abs(sdy) + sb;
+  }
+  const refPadX = Math.ceil(Math.max(refGlowPadX, refShPadX, 18));
+  const refPadY = Math.ceil(Math.max(refGlowPadY, refShPadY, 18));
+
+  const lay = txtComputeCanvasLayout(refRotW, refRotH, refPadX, refPadY, outW, outH, mini, fastMode);
+  const {scale, rw, rh, elW, elH, cvW, cvH} = lay;
+
+  const fontPx = Math.max(1, refFontPx * scale);
+  const sp = refSp * scale;
+  const fontCss = `${cfg.italic ? "italic " : ""}${fontPx.toFixed(2)}px "pcf ${cfg.font}", sans-serif`;
+  const lineWs = refLineWs.map(w0 => w0 * scale);
+  const maxLineW = refMaxLineW * scale;
+  const baseLineH = refBaseLineH * scale;
+  const stepY = refStepY * scale;
+  const textH = refTextH * scale;
+  const italicExtra = refItalic * scale;
+  const outlineW = refOutline * scale;
+  const boxPad = refBoxPad * scale;
+  const boxR = cfg.boxEnabled ? cfg.boxRadius * scale : 0;
+
+  const cx = rw / 2, cy = rh / 2;
+  // Render crisp foreground (Text + optional Outline ONLY — never Box/Shadow)
+  const fgCv = txtScratch("txt_fg", rw, rh), fgCtx = fgCv.getContext("2d");
+  fgCtx.clearRect(0, 0, rw, rh);
+  fgCtx.save();
+  fgCtx.translate(cx, cy);
+  if (rotRad) fgCtx.rotate(rotRad);
+  fgCtx.font = fontCss;
+  fgCtx.textAlign = "left";
+  fgCtx.textBaseline = "middle";
+  fgCtx.fillStyle = "#" + cfg.color;
+  if (outlineW > 0) {
+    fgCtx.strokeStyle = "#" + cfg.outlineColor;
+    fgCtx.lineWidth = outlineW * 2;
+    fgCtx.lineJoin = "round";
+  }
+  const topY = -textH / 2 + baseLineH / 2;
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i]; if (!ln) continue;
+    const lw = lineWs[i];
+    const lx = cfg.align === "left" ? -maxLineW / 2 : cfg.align === "right" ? maxLineW / 2 - lw : -lw / 2;
+    txtDrawSpaced(fgCtx, ln, lx, topY + i * stepY, sp, outlineW > 0);
+  }
+  fgCtx.restore();
+
+  // Apply 100% Float32Array Deep Glow pass strictly on fgCv
+  const viewMode = (mini ? "final" : cfg.glowView);
+  const fgLayer = cfg.glowEnabled ? txtApplyDeepGlow(fgCv, cfg, scale, outW, viewMode) : fgCv;
+
+  // Render final offscreen cached canvas bottom-to-top: Box -> Shadow -> Deep Glow + Text
+  const off = document.createElement("canvas");
+  off.width = rw; off.height = rh;
+  const ctx = off.getContext("2d");
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, cfg.opacity / 100));
+  if (viewMode !== "glow_only") {
+    // 1. Background Box
+    if (cfg.boxEnabled && cfg.boxOpacity > 0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (rotRad) ctx.rotate(rotRad);
+      ctx.globalAlpha *= cfg.boxOpacity / 100;
+      ctx.fillStyle = "#" + cfg.boxColor;
+      const bw = maxLineW + italicExtra + outlineW * 2 + boxPad * 2;
+      const bh = textH + outlineW * 2 + boxPad * 2;
+      txtRoundRectPath(ctx, -bw / 2, -bh / 2, bw, bh, boxR);
+      ctx.fill();
+      ctx.restore();
+    }
+    // 2. Drop / Ambient Shadow (100% Float32Array blur, ZERO 8-bit ctx.filter blur)
+    if (cfg.shadowEnabled && cfg.shadowOpacity > 0) {
+      const [sdx, sdy] = txtShadowOffset(cfg.shadowDistance * scale, cfg.shadowAngle);
+      const shCv = txtRenderShadowF32(fgCv, cfg, scale);
+      ctx.drawImage(shCv, sdx, sdy);
+    }
+  }
+  // 3 & 4. Deep Glow + Sharp Text (+ Outline)
+  ctx.drawImage(fgLayer, 0, 0);
+  ctx.restore();
+
+  const entry = {cv: off, rw, rh, elW, elH, cvW, cvH};
+  if (_txtRenderCache.size >= 24) {
+    const oldest = _txtRenderCache.keys().next().value;
+    _txtRenderCache.delete(oldest);
+  }
+  _txtRenderCache.set(key, entry);
+  txtBlitCached(el, cv, entry);
+  el.dataset.txtRenderedKey = key;
+}
+function txtPaintAll(root = document, fastMode = false) {
+  root.querySelectorAll(".tp9-txt").forEach(el => {
+    const tp9 = el.closest(".tp9");
+    const playKey = tp9?.dataset.play;
+    let look = playKey === "edit" ? S.tplEdit?.look : (playKey ? S.tplPlay[playKey] : null);
+    if (!look && el.dataset.txtCfg) {
+      try { look = {layout: "crop", cap: {show: false}, hook: {show: false}, textOverlay: JSON.parse(el.dataset.txtCfg)}; } catch {}
+    }
+    if (!look) return;
+    txtRenderOverlayEl(el, look, el.dataset.txtM === "1", fastMode);
+  });
+}
+let _txtRafId = 0, _txtSettleTimer = 0;
+function txtSchedulePaint(root = document, fastMode = false) {
+  if (_txtRafId) cancelAnimationFrame(_txtRafId);
+  _txtRafId = requestAnimationFrame(() => { _txtRafId = 0; txtPaintAll(root, fastMode); });
+  if (_txtSettleTimer) { clearTimeout(_txtSettleTimer); _txtSettleTimer = 0; }
+  if (fastMode) {
+    _txtSettleTimer = setTimeout(() => {
+      _txtSettleTimer = 0;
+      txtSchedulePaint(root, false);
+    }, 120);
+  }
+}
+function tplTextOverlay(look, o = {}) {
+  const raw = look?.textOverlay || look?.text_overlay;
+  if (!raw || typeof raw !== "object") return "";
+  const tx = cleanTextOverlayConfig(raw);
+  if (!tx.show || !tx.text.trim()) return "";
+  const cfgAttr = !o.play ? ` data-txt-cfg="${esc(JSON.stringify(tx))}"` : "";
+  return `<div class="tp9-txt${o.edit ? " drag" : ""}" data-drag="txt" data-name="Text"${o.mini ? ' data-txt-m="1"' : ""}${cfgAttr} style="left:${tx.x.toFixed(3)}%;top:${tx.y.toFixed(3)}%"><canvas class="txt-cv"></canvas></div>`;
+}
 function tplCap(look, o = {}) {
   if (look.cap.show === false) return "";
   const c = look.cap, g = tplGeo(look), outH = g.outH || 1920, capY = c.y != null ? c.y * outH / 100 : g.cap;
@@ -6853,7 +7594,7 @@ function tplPrev(look, o = {}) {
     const sepEl = `<div class="tp9-fs-sep" data-fs-el="sep" style="${fsSepStyleCss(geo.separator, outW, outH)}"></div>`;
     const handle = o.edit ? `<div class="tp9-fs-handle" data-fs-drag="split" title="Drag to adjust split ratio" style="top:${(geo.separator.seamY / outH * 100).toFixed(3)}%"></div>` : "";
     const arStyle = outH !== 1920 ? ` style="aspect-ratio:${outW}/${outH}"` : "";
-    return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}" data-fs="1"${arStyle}${o.play ? ` data-play="${esc(o.play)}"` : ""}>${bg}${camEl}${gameEl}${sepEl}${handle}${hook}${tplCap(look, {...o, group})}${o.edit ? `<div class="tp9-guide" hidden></div><div class="tp9-guide-v" hidden></div>` : ""}</div>`;
+    return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}" data-fs="1"${arStyle}${o.play ? ` data-play="${esc(o.play)}"` : ""}>${bg}${camEl}${gameEl}${sepEl}${handle}${hook}${tplCap(look, {...o, group})}${tplTextOverlay(look, o)}${o.edit ? `<div class="tp9-guide" hidden></div><div class="tp9-guide-v" hidden></div>` : ""}</div>`;
   }
 
   const gv = look.game_src ? tplInset(look.game_src) : "";
@@ -6873,7 +7614,7 @@ function tplPrev(look, o = {}) {
   // corners: % of the cam box's shorter side (50: fully round), as the clip draws them
   const cs = look.cam_style || {}, cst = (cs.r && m ? `border-radius:${tplPx(Math.min(cs.r, 50) / 100 * Math.min(m.w * 10.8, m.h * 19.2))};` : "") + (cs.bw ? `--cb:inset 0 0 0 ${tplPx(cs.bw)} #${cs.bc || "FFFFFF"};` : "");
   const cam = m ? `<div class="tp9-cam${o.edit ? " drag" : ""}${g.stack ? " stack" : ""}${real ? " real" : ""}${cs.r || cs.bw ? " styled" : ""}" data-drag="cam" data-name="Streamer cam" style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%;${cst}">${real || CAM_ART}${o.mini ? "" : "<b>Streamer cam</b>"}${o.edit ? `${RS}` : ""}</div>` : "";
-  return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}"${o.play ? ` data-play="${esc(o.play)}"` : ""}>${band}${cam}${hook}${tplCap(look, {...o, group})}${o.edit ? `<div class="tp9-guide" hidden></div><div class="tp9-guide-v" hidden></div>` : ""}</div>`;
+  return `<div class="tp9${o.mini ? " mini" : ""}${o.focus ? " f-" + o.focus : ""}"${o.play ? ` data-play="${esc(o.play)}"` : ""}>${band}${cam}${hook}${tplCap(look, {...o, group})}${tplTextOverlay(look, o)}${o.edit ? `<div class="tp9-guide" hidden></div><div class="tp9-guide-v" hidden></div>` : ""}</div>`;
 }
 // One clock for every preview on the page: the words move on every TPL_STEP seconds, and the sample videos are
 // kept at the same point, so a page of styles plays as one.
@@ -6887,6 +7628,7 @@ const tplIO = new IntersectionObserver(es => es.forEach(e => {
 function tplWatch() {
   $$(".tp9[data-play]:not([data-io]),video.tpv:not([data-io])").forEach(el => { el.dataset.io = "1"; tplIO.observe(el); });
   lsPaintAll();
+  txtPaintAll();
 }
 // One clock for every preview on screen: the words move every frame, and the videos are kept at the same point,
 // so a page of styles plays as one. Previews scrolled out of sight cost nothing.
@@ -6953,6 +7695,7 @@ function tplHover(btn) {
   pop.style.top = (up ? r.top - h - 10 : r.bottom + 10) + "px";
   pop.hidden = false;
   lsPaintAll(pop);
+  txtPaintAll(pop);
 }
 function tplUnhover() { const pop = $("#tpcpop"); if (pop) { pop.hidden = true; pop.innerHTML = ""; } }
 document.addEventListener("pointerover", e => { const b = e.target.closest?.(".tpc-btn"); if (b && e.pointerType !== "touch") tplHover(b); });
@@ -7116,8 +7859,8 @@ function drawTplEditor(body) {
   body.innerHTML = `<div class="tpe"><div class="tpe-top"><button class="btn sm ghost" data-act="tplback">${ic("caret").replace("<svg", '<svg class="back"')}Styles</button>
       <input class="tpe-name" id="tpe_name" maxlength="40" value="${esc(E.name)}" aria-label="Style name" placeholder="Style name">
       <span class="grow"></span><button class="btn ghost" data-act="tplvideo">${ic("film")}Preview video</button><button class="btn primary" data-act="tplsave">${ic("check")}Save changes</button></div>
-    <div class="tpe-body"><div class="tpe-l"><div class="tpe-stage" id="tpestage"></div><p class="tpe-hint">Drag the captions or the heading to move them.</p></div>
-      <div class="tpe-r"><div class="seg tpe-tabs" role="tablist">${[["captions", "Captions"], ["heading", "Heading"], ["layout", "Layout"]].map(([k, l]) =>
+    <div class="tpe-body"><div class="tpe-l"><div class="tpe-stage" id="tpestage"></div><p class="tpe-hint">Drag the captions, heading, or persistent text to move them.</p></div>
+      <div class="tpe-r"><div class="seg tpe-tabs" role="tablist">${[["captions", "Captions"], ["heading", "Heading"], ["layout", "Layout"], ["text", "Text"]].map(([k, l]) =>
         `<button type="button" role="tab" data-act="tpltab" data-k="${k}" aria-pressed="${E.tab === k}">${l}</button>`).join("")}</div><div id="tpectl"></div></div></div></div>`;
   tplPaint(); tplCtl();
 }
@@ -7146,14 +7889,14 @@ function patchFramedSplitPreview(old, look, focus) {
   if (hdl) hdl.style.top = (geo.separator.seamY / outH * 100).toFixed(3) + "%";
   const fresh = document.createElement("div"); fresh.innerHTML = tplPrev(look, {edit: true, play: "edit", focus});
   const n = fresh.firstElementChild;
-  for (const sel of [".tp9-hook", ".tp9-cap"]) {
+  for (const sel of [".tp9-hook", ".tp9-cap", ".tp9-txt"]) {
     const a = old.querySelector(":scope > " + sel), b = n.querySelector(":scope > " + sel);
     if (a && b) a.replaceWith(b); else if (a) a.remove(); else if (b) old.querySelector(":scope > .tp9-guide").before(b);
   }
 }
 function tplPaint() {
   const st = $("#tpestage"), E = S.tplEdit; if (!st) return;
-  const focus = E.tab === "heading" ? "hook" : E.tab === "captions" ? "cap" : "video";
+  const focus = E.tab === "heading" ? "hook" : E.tab === "captions" ? "cap" : E.tab === "text" ? "txt" : "video";
   const old = st.querySelector(".tp9");
   if (E.look.layout === "framed_split" && old && old.dataset.fs === "1") {
     patchFramedSplitPreview(old, E.look, focus);
@@ -7166,7 +7909,7 @@ function tplPaint() {
     const fresh = document.createElement("div"); fresh.innerHTML = tplPrev(E.look, {edit: true, play: "edit", focus});
     const n = fresh.firstElementChild;
     old.className = n.className;
-    for (const sel of [".tp9-hook", ".tp9-cap"]) { const a = old.querySelector(":scope > " + sel), b = n.querySelector(":scope > " + sel);
+    for (const sel of [".tp9-hook", ".tp9-cap", ".tp9-txt"]) { const a = old.querySelector(":scope > " + sel), b = n.querySelector(":scope > " + sel);
       if (a && b) a.replaceWith(b); else if (a) a.remove(); else if (b) old.querySelector(":scope > .tp9-guide").before(b); }
     tplWatch();
     return;
@@ -7453,7 +8196,7 @@ function tplCtl() {
         ${range("hook.outline", "Outline", 0, 14, h.outline ?? (h.bg ? 0 : 6), v => v ? v : "None")}</div>
       <div class="tpe-sec"><h4>Size and letters</h4>${range("hook.size", "Size", 60, 160, h.size || 96, v => v < 85 ? "Small" : v < 115 ? "Medium" : "Large")}${toggle("hook.upper", "Capital letters", !!h.upper)}</div>
       <div class="tpe-sec"><h4>Place</h4>${place("hook.y", h.y)}</div>` : ""}`;
-  } else {
+  } else if (E.tab === "layout") {
     const lay = Object.entries(S.tpl.layouts || {}).map(([k, l]) => tile("layout", k, `${tplPrev({...E.look, layout: k, cam: k === "podcast" || k === "framed_split" ? null : E.look.cam, framedSplitConfig: k === "framed_split" ? cleanFramedSplitConfig(E.look.framedSplitConfig) : E.look.framedSplitConfig, hook: {...E.look.hook, show: false}, cap: {...c, y: null}}, {mini: true})}<em>${esc(l)}</em>`, E.look.layout === k)).join("");
     const pod = E.look.layout === "podcast", isFs = E.look.layout === "framed_split";
     E.look.cam_style ||= {r: 0, bw: 0, bc: "FFFFFF"};
@@ -7553,6 +8296,120 @@ function tplCtl() {
       <div class="tpe-sec" id="tpe-part"><h4>Part of the video</h4><p class="tpe-note">Zoomed-in stream, or only one part matters? Draw the part to show.</p>
         <div class="seg"><button type="button" data-act="tplgsrc" data-k="all" aria-pressed="${!E.look.game_src}">All of it</button><button type="button" data-act="tplgsrc" data-k="part" aria-pressed="${!!E.look.game_src}">Pick a part</button></div>
         ${E.look.game_src ? srcPic("game", E.look.game_src, "Video") : ""}</div>`;
+  } else if (E.tab === "text") {
+    const tx = txtGetCfg(E.look);
+    const geo = tplGeo(E.look);
+    const txTog = (path, label, on) => `<label class="tpe-row tpe-tog"><span>${label}</span><input type="checkbox" class="sw-tog" data-txt-t="${path}"${on ? " checked" : ""}></label>`;
+    const txRange = (path, label, min, max, step, val, fmt, opts = {}) =>
+      `<div class="tpe-row${opts.disabled ? " fs-disabled" : ""}"><span>${label}</span><div class="tpe-rng"><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-txt-r="${path}"${opts.disabled ? " disabled" : ""}><b>${fmt(val)}</b></div></div>`;
+    const txNumRange = (path, label, min, max, step, val, unitTxt) =>
+      `<div class="tpe-row"><span>${label}</span><div class="tpe-rng txt-rng-num"><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-txt-r="${path}" aria-label="${label}"><div class="pos-num-wrap"><input type="number" class="pos-num" min="${min}" max="${max}" step="${step}" value="${val}" data-txt-n="${path}" aria-label="${label} value"><span class="pos-num-u">${unitTxt}</span></div></div></div>`;
+    const txColor = (path, label, cur, swatches) =>
+      `<div class="tpe-row"><span>${label}</span><div class="tpe-sw">${swatches.map(x => `<button type="button" class="swc${x === cur ? " on" : ""}" style="background:#${x}" data-txt-b="${path}" data-v="${x}" aria-label="#${x}"></button>`).join("")}<label class="swc any" title="Any colour"><input type="color" data-txt-c="${path}" value="#${cur}"></label><input type="text" class="fs-hex" maxlength="7" data-txt-hex="${path}" value="#${cur}" aria-label="${label} hex"></div></div>`;
+    const txSeg = (path, label, cur, items) =>
+      `<div class="tpe-row"><span>${label}</span><div class="seg">${items.map(([k, l]) => `<button type="button" data-txt-b="${path}" data-v="${k}" aria-pressed="${String(cur) === String(k)}">${l}</button>`).join("")}</div></div>`;
+    const txSel = (path, label, cur, items) =>
+      `<div class="tpe-row"><span>${label}</span><select class="ls-sel" data-txt-sel="${path}" aria-label="${label}">${items.map(([k, l]) => `<option value="${esc(k)}"${String(cur) === String(k) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
+    const txFonts = Object.keys(S.tpl.fonts || {}).map(f =>
+      `<button type="button" class="tpe-opt${tx.font === f ? " on" : ""}" data-txt-b="font" data-v="${esc(f)}" aria-pressed="${tx.font === f}"><span style="font-family:'pcf ${esc(f)}'">${esc(f)}</span></button>`
+    ).join("");
+
+    const topSection = `<div class="tpe-sec">
+      ${txTog("show", "Show persistent text", tx.show)}
+      <textarea class="txt-area" id="txt_overlay_input" rows="2" maxlength="300" data-txt-area="text" placeholder="@yourhandle" aria-label="Persistent text">${esc(tx.text)}</textarea>
+      ${tx.show ? "" : `<p class="tpe-note" style="margin:8px 0 0">Turn on <b>Show persistent text</b> to display this text across the entire clip from start to finish.</p>`}
+    </div>`;
+
+    if (!tx.show) {
+      box.innerHTML = topSection;
+      return;
+    }
+
+    const effectsSection = `<div class="tpe-sec"><h4>Effects</h4>
+      <div class="txt-eff-card">
+        ${txTog("glowEnabled", "Deep Glow", tx.glowEnabled)}
+        ${tx.glowEnabled ? `<div class="txt-eff-body">
+          <div class="txt-sub-h">Core</div>
+          ${txNumRange("glowRadius", "Radius", 0, 500, 1, tx.glowRadius, "px")}
+          ${txNumRange("glowExposure", "Exposure", 0, 3, 0.01, tx.glowExposure.toFixed(2), "")}
+          <div class="txt-sub-h">Input</div>
+          ${txRange("glowThreshold", "Threshold", 0, 100, 1, tx.glowThreshold, v => Math.round(v) + "%")}
+          ${txRange("glowThresholdSmooth", "Threshold Smooth", 0, 100, 1, tx.glowThresholdSmooth, v => Math.round(v) + "%")}
+          <div class="txt-sub-h">Style</div>
+          ${txSeg("glowBlendMode", "Blend Mode", tx.glowBlendMode, [["screen", "Screen"], ["add", "Add"], ["lighten", "Lighten"], ["normal", "Normal"]])}
+          ${txRange("glowGamma", "Gamma Correction", 1.0, 3.0, 0.1, tx.glowGamma, v => Number(v).toFixed(1))}
+          ${txRange("glowAspectRatio", "Aspect Ratio", 0.25, 4.0, 0.05, tx.glowAspectRatio, v => Number(v).toFixed(2))}
+          ${txTog("glowCaEnabled", "Chromatic Aberration (Glow Pass)", tx.glowCaEnabled)}
+          ${tx.glowCaEnabled ? `<div class="cg-sub">
+            ${txSel("glowCaChannels", "Channels", tx.glowCaChannels, [["rb", "Red & Blue"], ["rg", "Red & Green"], ["gb", "Green & Blue"]])}
+            ${txRange("glowCaAmount", "Amount", 0, 5, 0.05, tx.glowCaAmount, v => Number(v).toFixed(2) + "%")}
+          </div>` : ""}
+          ${txTog("glowTintEnabled", "Tint", tx.glowTintEnabled)}
+          ${tx.glowTintEnabled ? `<div class="cg-sub">
+            ${txColor("glowTintColor", "Tint Color", tx.glowTintColor, TXT_COLOR_SWATCHES)}
+            ${txRange("glowTintStrength", "Tint Strength", 0, 100, 1, tx.glowTintStrength, v => Math.round(v) + "%")}
+          </div>` : ""}
+          <div class="txt-sub-h">Quality &amp; Output</div>
+          ${txSeg("glowQuality", "Quality", tx.glowQuality, [["fast", "Fast"], ["balanced", "Balanced"], ["high", "High"]])}
+          ${txTog("glowDither", "Anti-Banding Dither", tx.glowDither)}
+          ${txSeg("glowView", "View (Preview Only)", tx.glowView, [["final", "Final Render"], ["glow_only", "Glow Only"], ["input", "Input Source"]])}
+          ${txRange("glowSourceOpacity", "Source Opacity", 0, 100, 1, tx.glowSourceOpacity, v => Math.round(v) + "%")}
+        </div>` : ""}
+      </div>
+
+      <div class="txt-eff-card">
+        ${txTog("shadowEnabled", "Shadow", tx.shadowEnabled)}
+        ${tx.shadowEnabled ? `<div class="txt-eff-body">
+          ${txColor("shadowColor", "Shadow Color", tx.shadowColor, TXT_DARK_SWATCHES)}
+          ${txRange("shadowOpacity", "Shadow Opacity", 0, 100, 1, tx.shadowOpacity, v => Math.round(v) + "%")}
+          ${txRange("shadowBlur", "Shadow Blur", 0, 45, 1, tx.shadowBlur, v => Math.round(v) + " px")}
+          ${txRange("shadowDistance", "Shadow Distance", 0, 30, 1, tx.shadowDistance, v => Math.round(v) + " px")}
+          ${txRange("shadowAngle", "Shadow Angle", 0, 360, 1, tx.shadowAngle, v => Math.round(v) + "°", {disabled: tx.shadowDistance <= 0})}
+        </div>` : ""}
+      </div>
+
+      <div class="txt-eff-card">
+        ${txTog("outlineEnabled", "Outline / Stroke", tx.outlineEnabled)}
+        ${tx.outlineEnabled ? `<div class="txt-eff-body">
+          ${txColor("outlineColor", "Outline Color", tx.outlineColor, TXT_DARK_SWATCHES)}
+          ${txRange("outlineWidth", "Outline Thickness", 1, 16, 1, tx.outlineWidth, v => Math.round(v) + " px")}
+        </div>` : ""}
+      </div>
+
+      <div class="txt-eff-card">
+        ${txTog("boxEnabled", "Background Box", tx.boxEnabled)}
+        ${tx.boxEnabled ? `<div class="txt-eff-body">
+          ${txColor("boxColor", "Box Color", tx.boxColor, TXT_DARK_SWATCHES)}
+          ${txRange("boxOpacity", "Box Opacity", 0, 100, 1, tx.boxOpacity, v => Math.round(v) + "%")}
+          ${txRange("boxPadding", "Padding", 4, 40, 1, tx.boxPadding, v => Math.round(v) + " px")}
+          ${txRange("boxRadius", "Corner Radius", 0, 50, 1, tx.boxRadius, v => Math.round(v) + " px")}
+        </div>` : ""}
+      </div>
+    </div>`;
+
+    const typoSection = `<div class="tpe-sec"><h4>Typography &amp; Look</h4>
+      <div class="tpe-row"><span>Font Family</span></div>
+      <div class="tpe-fonts">${txFonts}</div>
+      ${txNumRange("size", "Font Size", 16, 160, 1, tx.size, "px")}
+      ${txColor("color", "Text Color", tx.color, TXT_COLOR_SWATCHES)}
+      ${txNumRange("opacity", "Master Opacity", 0, 100, 1, tx.opacity, "%")}
+      ${txRange("letterSpacing", "Letter Spacing", -4, 24, 1, tx.letterSpacing, v => (Number(v) > 0 ? "+" : "") + Math.round(v) + " px")}
+      ${txSeg("textCase", "Case", tx.textCase, [["as_typed", "As typed"], ["upper", "UPPERCASE"], ["lower", "lowercase"]])}
+      ${txSeg("align", "Alignment", tx.align, [["left", "Left"], ["center", "Center"], ["right", "Right"]])}
+      ${txRange("lineHeight", "Line Height", 0.9, 2.0, 0.05, tx.lineHeight, v => Number(v).toFixed(2))}
+      ${txTog("italic", "Italic", tx.italic)}
+      ${txRange("rotation", "Rotation", -45, 45, 1, tx.rotation, v => (Number(v) > 0 ? "+" : "") + Math.round(v) + "°")}
+    </div>`;
+
+    const placeSection = `<div class="tpe-sec"><h4>Precise Placement</h4>
+      ${tplPosControls("txt", tx, geo)}
+      <div class="txt-actions">
+        <button type="button" class="btn sm ghost" data-act="txtposcenter">Reset Center</button>
+        <button type="button" class="btn sm ghost" data-act="txtreset">Reset Text Defaults</button>
+      </div>
+    </div>`;
+
+    box.innerHTML = `${topSection}${effectsSection}${typoSection}${placeSection}`;
   }
 }
 function fsSet(path, v, rebuild = false) {
@@ -7610,6 +8467,13 @@ function posFmtPct(pct) {
   return String(Number(posClampPct(pct).toFixed(3)));
 }
 function tplPosResetHtml(effect, curX, curY, outW, outH, unit) {
+  if (effect === "txt") {
+    const atDef = unit === "px"
+      ? posPctToPx(curX, outW) === posPctToPx(50, outW) && posPctToPx(curY, outH) === posPctToPx(90, outH)
+      : Math.abs(curX - 50) < 0.01 && Math.abs(curY - 90) < 0.01;
+    const lbl = unit === "px" ? `Default (${posPctToPx(50, outW)}, ${posPctToPx(90, outH)} px)` : "Default (50%, 90%)";
+    return atDef ? `<b>${lbl}</b>` : `<button type="button" class="btn sm ghost" data-act="txtposreset">Reset Default</button>`;
+  }
   if (effect === "cg") {
     const atDef = unit === "px"
       ? posPctToPx(curX, outW) === posPctToPx(50, outW) && posPctToPx(curY, outH) === posPctToPx(50, outH)
@@ -7626,7 +8490,7 @@ function tplPosControls(effect, cap, geo) {
   const outW = geo?.outW || 1080, outH = geo?.outH || 1920;
   const unit = getPosUnit(), isPx = unit === "px";
   const curX = cap.x != null ? posClampPct(cap.x) : 50;
-  const curY = cap.y != null ? posClampPct(cap.y) : (effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100));
+  const curY = cap.y != null ? posClampPct(cap.y) : (effect === "txt" ? 90 : effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100));
   const row = (axis, label, pct, dim) => {
     const max = isPx ? dim : 100;
     const step = isPx ? 1 : 0.05;
@@ -7644,15 +8508,15 @@ function applyPosControl(effect, axis, rawVal, fromNumeric, commit) {
   const E = S.tplEdit; if (!E) return;
   const geo = tplGeo(E.look), outW = geo.outW || 1080, outH = geo.outH || 1920;
   const dim = axis === "x" ? outW : outH, unit = getPosUnit(), isPx = unit === "px";
-  const cap = E.look.cap;
+  const targetObj = effect === "txt" ? txtGetCfg(E.look) : E.look.cap;
   const rng = $(`#tpectl [data-pos-r="${effect}:${axis}"]`);
   const num = $(`#tpectl [data-pos-n="${effect}:${axis}"]`);
   const trimmed = String(rawVal ?? "").trim();
   if (trimmed === "" || !Number.isFinite(Number(trimmed))) {
     if (commit) {
       const curPct = axis === "x"
-        ? (cap.x != null ? posClampPct(cap.x) : 50)
-        : (cap.y != null ? posClampPct(cap.y) : (effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100)));
+        ? (targetObj.x != null ? posClampPct(targetObj.x) : 50)
+        : (targetObj.y != null ? posClampPct(targetObj.y) : (effect === "txt" ? 90 : effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100)));
       const disp = isPx ? String(posPctToPx(curPct, dim)) : posFmtPct(curPct);
       if (num) num.value = disp;
       if (rng) rng.value = disp;
@@ -7669,7 +8533,8 @@ function applyPosControl(effect, axis, rawVal, fromNumeric, commit) {
     pct = posClampPct(parsed);
     disp = posFmtPct(pct);
   }
-  if (effect === "cg") cgSet("cap." + axis, pct, false);
+  if (effect === "txt") txtSet(axis, pct, false);
+  else if (effect === "cg") cgSet("cap." + axis, pct, false);
   else lsSet("cap." + axis, pct, false);
   if (fromNumeric) {
     if (rng) rng.value = disp;
@@ -7677,10 +8542,34 @@ function applyPosControl(effect, axis, rawVal, fromNumeric, commit) {
   } else {
     if (num) num.value = disp;
   }
-  const curX = cap.x != null ? posClampPct(cap.x) : 50;
-  const curY = cap.y != null ? posClampPct(cap.y) : (effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100));
+  const afterObj = effect === "txt" ? txtGetCfg(E.look) : E.look.cap;
+  const curX = afterObj.x != null ? posClampPct(afterObj.x) : 50;
+  const curY = afterObj.y != null ? posClampPct(afterObj.y) : (effect === "txt" ? 90 : effect === "ls" ? 61 : posClampPct((geo.cap / outH) * 100));
   const rst = $(`#tpectl [data-pos-reset="${effect}"]`);
   if (rst) rst.innerHTML = tplPosResetHtml(effect, curX, curY, outW, outH, unit);
+}
+function txtSet(path, v, rebuild = false, fastMode = false) {
+  const E = S.tplEdit; if (!E) return;
+  const prev = txtGetCfg(E.look);
+  const next = cleanTextOverlayConfig({...prev, [path]: v});
+  E.look.textOverlay = next;
+  E.dirty = true;
+  if ((path === "x" || path === "y") && !rebuild) {
+    const el = $("#tpestage .tp9-txt");
+    if (el) {
+      el.style.left = next.x.toFixed(3) + "%";
+      el.style.top = next.y.toFixed(3) + "%";
+      return;
+    }
+  }
+  const hasEl = !!$("#tpestage .tp9-txt");
+  const shouldHave = next.show && !!next.text.trim();
+  if (!rebuild && hasEl && shouldHave) {
+    txtSchedulePaint($("#tpestage"), fastMode);
+    return;
+  }
+  tplPaint();
+  if (rebuild) tplCtl();
 }
 function cgSet(path, v, rebuild = false) {
   const E = S.tplEdit; if (!E) return;
@@ -7751,6 +8640,10 @@ function tplSet(path, v) {
   o[last] = v; S.tplEdit.dirty = true; tplPaint();
 }
 document.addEventListener("click", e => {
+  const txtb = e.target.closest("#tpectl [data-txt-b]");
+  if (txtb && S.tplEdit) {
+    return txtSet(txtb.dataset.txtB, txtb.dataset.v, true);
+  }
   const lsb = e.target.closest("#tpectl [data-ls-b]");
   if (lsb && S.tplEdit) {
     return lsSet(lsb.dataset.lsB, lsb.dataset.v, true);
@@ -7810,6 +8703,55 @@ document.addEventListener("input", e => {
   if (t.dataset.posN) {
     const [eff, axis] = t.dataset.posN.split(":");
     applyPosControl(eff, axis, t.value, true, false);
+    return;
+  }
+  if (t.dataset.txtArea) {
+    txtSet(t.dataset.txtArea, t.value, false, true);
+    return;
+  }
+  if (t.dataset.txtR) {
+    const p = t.dataset.txtR, val = Number(t.value);
+    const prevDist = txtGetCfg(S.tplEdit.look).shadowDistance;
+    txtSet(p, val, false, true);
+    const numEl = $(`#tpectl [data-txt-n="${p}"]`);
+    if (numEl) numEl.value = p === "glowExposure" ? val.toFixed(2) : String(Math.round(val));
+    const b = t.nextElementSibling;
+    if (b && b.tagName === "B") {
+      if (p === "glowGamma") b.textContent = val.toFixed(1);
+      else if (p === "glowAspectRatio" || p === "lineHeight") b.textContent = val.toFixed(2);
+      else if (p === "glowCaAmount") b.textContent = val.toFixed(2) + "%";
+      else if (p === "shadowAngle") b.textContent = Math.round(val) + "°";
+      else if (p === "rotation") b.textContent = (val > 0 ? "+" : "") + Math.round(val) + "°";
+      else if (p === "letterSpacing") b.textContent = (val > 0 ? "+" : "") + Math.round(val) + " px";
+      else if (p === "shadowBlur" || p === "shadowDistance" || p === "outlineWidth" || p === "boxPadding" || p === "boxRadius") b.textContent = Math.round(val) + " px";
+      else b.textContent = Math.round(val) + "%";
+    }
+    if (p === "shadowDistance" && (val > 0) !== (prevDist > 0)) { tplCtl(); return; }
+    return;
+  }
+  if (t.dataset.txtN) {
+    const p = t.dataset.txtN, trimmed = String(t.value ?? "").trim();
+    if (trimmed === "" || !Number.isFinite(Number(trimmed))) return;
+    txtSet(p, Number(trimmed), false, true);
+    const cur = txtGetCfg(S.tplEdit.look)[p];
+    const rng = $(`#tpectl [data-txt-r="${p}"]`);
+    if (rng) rng.value = p === "glowExposure" ? Number(cur).toFixed(2) : String(cur);
+    return;
+  }
+  if (t.dataset.txtC) {
+    const hex = t.value.slice(1).toUpperCase();
+    txtSet(t.dataset.txtC, hex, false, true);
+    const hx = $(`#tpectl [data-txt-hex="${t.dataset.txtC}"]`);
+    if (hx) hx.value = "#" + hex;
+    return;
+  }
+  if (t.dataset.txtHex) {
+    const clean = t.value.trim().replace(/^#/, "").toUpperCase();
+    if (/^[0-9A-F]{6}$/.test(clean)) {
+      txtSet(t.dataset.txtHex, clean, false, true);
+      const cp = $(`#tpectl [data-txt-c="${t.dataset.txtHex}"]`);
+      if (cp) cp.value = "#" + clean;
+    }
     return;
   }
   if (t.dataset.lsR) {
@@ -7953,6 +8895,20 @@ document.addEventListener("change", e => {
     applyPosControl(eff, axis, t.value, true, true);
     return;
   }
+  if (t.dataset.txtR) { txtSchedulePaint($("#tpestage"), false); return; }
+  if (t.dataset.txtArea) { txtSchedulePaint($("#tpestage"), false); return; }
+  if (t.dataset.txtN) {
+    const p = t.dataset.txtN;
+    const cur = txtGetCfg(S.tplEdit.look)[p];
+    t.value = p === "glowExposure" ? Number(cur).toFixed(2) : String(cur);
+    const rng = $(`#tpectl [data-txt-r="${p}"]`);
+    if (rng) rng.value = t.value;
+    txtSchedulePaint($("#tpestage"), false);
+    return;
+  }
+  if (t.dataset.txtT) { txtSet(t.dataset.txtT, t.checked, true); return; }
+  if (t.dataset.txtSel) { txtSet(t.dataset.txtSel, t.value, true); return; }
+  if (t.dataset.txtC || t.dataset.txtHex) { txtSchedulePaint($("#tpestage"), false); tplCtl(); return; }
   if (t.dataset.lsT) { lsSet(t.dataset.lsT, t.checked, true); return; }
   if (t.dataset.lsSel) { lsSet(t.dataset.lsSel, t.value, true); return; }
   if (t.dataset.lsC || t.dataset.lsHex) { tplCtl(); return; }
@@ -7964,12 +8920,27 @@ document.addEventListener("change", e => {
   if (t.dataset.tc) tplCtl();
 });
 document.addEventListener("focusout", e => {
-  const t = e.target; if (!S.tplEdit || !t?.dataset?.posN) return;
+  const t = e.target; if (!S.tplEdit) return;
+  if (t?.dataset?.txtN) {
+    const p = t.dataset.txtN, cur = txtGetCfg(S.tplEdit.look)[p];
+    t.value = p === "glowExposure" ? Number(cur).toFixed(2) : String(cur);
+    return;
+  }
+  if (!t?.dataset?.posN) return;
   const [eff, axis] = t.dataset.posN.split(":");
   applyPosControl(eff, axis, t.value, true, true);
 });
 document.addEventListener("keydown", e => {
-  const t = e.target; if (!S.tplEdit || !t?.dataset?.posN || e.key !== "Enter") return;
+  const t = e.target; if (!S.tplEdit || e.key !== "Enter") return;
+  if (t?.dataset?.txtN) {
+    e.preventDefault();
+    const p = t.dataset.txtN;
+    if (Number.isFinite(Number(t.value))) txtSet(p, Number(t.value), false);
+    const cur = txtGetCfg(S.tplEdit.look)[p];
+    t.value = p === "glowExposure" ? Number(cur).toFixed(2) : String(cur);
+    return;
+  }
+  if (!t?.dataset?.posN) return;
   e.preventDefault();
   const [eff, axis] = t.dataset.posN.split(":");
   applyPosControl(eff, axis, t.value, true, true);
@@ -8077,16 +9048,19 @@ document.addEventListener("click", e => {
 // dragging the captions or the heading in the preview; Cinematic Glow moves freely on X and Y with live slider sync
 document.addEventListener("pointerdown", e => {
   const el = e.target.closest("#tpestage [data-drag]"); if (!el || !S.tplEdit || el.dataset.drag === "cam") return;
-  const tab = el.dataset.drag === "hook" ? "heading" : "captions";
-  if (S.tplEdit.tab !== tab) { S.tplEdit.tab = tab; $$(".tpe-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === tab))); tplCtl(); $("#tpestage .tp9").className = "tp9 f-" + (tab === "heading" ? "hook" : "cap"); }
+  const key = el.dataset.drag;
+  const tab = key === "hook" ? "heading" : key === "txt" ? "text" : "captions";
+  if (S.tplEdit.tab !== tab) { S.tplEdit.tab = tab; $$(".tpe-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === tab))); tplCtl(); $("#tpestage .tp9").className = "tp9 f-" + (tab === "heading" ? "hook" : tab === "text" ? "txt" : "cap"); }
   e.preventDefault();
-  const stage = $("#tpestage .tp9"), r = stage.getBoundingClientRect(), guide = $(".tp9-guide", stage), guideV = $(".tp9-guide-v", stage), key = el.dataset.drag;
-  const isFreeXYCap = key === "cap" && (S.tplEdit.look.cap.anim === "cinematic_glow" || S.tplEdit.look.cap.anim === "light_sweep");
+  const stage = $("#tpestage .tp9"), r = stage.getBoundingClientRect(), guide = $(".tp9-guide", stage), guideV = $(".tp9-guide-v", stage);
+  const isTxtDrag = key === "txt";
+  const isFreeXYCap = isTxtDrag || (key === "cap" && (S.tplEdit.look.cap.anim === "cinematic_glow" || S.tplEdit.look.cap.anim === "light_sweep"));
   const isLsDrag = key === "cap" && S.tplEdit.look.cap.anim === "light_sweep";
   const geo = isFreeXYCap ? tplGeo(S.tplEdit.look) : null;
   const outW = geo?.outW || 1080, outH = geo?.outH || 1920;
-  const startX = isFreeXYCap ? (S.tplEdit.look.cap.x ?? 50) : 50;
-  const startY = isFreeXYCap ? (S.tplEdit.look.cap.y != null ? S.tplEdit.look.cap.y : (isLsDrag ? 61 : geo.cap / outH * 100)) : 50;
+  const txtCfg = isTxtDrag ? txtGetCfg(S.tplEdit.look) : null;
+  const startX = isTxtDrag ? txtCfg.x : isFreeXYCap ? (S.tplEdit.look.cap.x ?? 50) : 50;
+  const startY = isTxtDrag ? txtCfg.y : isFreeXYCap ? (S.tplEdit.look.cap.y != null ? S.tplEdit.look.cap.y : (isLsDrag ? 61 : geo.cap / outH * 100)) : 50;
   const grabDx = isFreeXYCap ? e.clientX - (r.left + startX / 100 * r.width) : 0;
   const grabDy = isFreeXYCap ? e.clientY - (r.top + startY / 100 * r.height) : 0;
   stage.classList.add("dragging"); el.setPointerCapture(e.pointerId);
@@ -8096,7 +9070,7 @@ document.addEventListener("pointerdown", e => {
       let vx = Math.max(0, Math.min(100, (ev.clientX - grabDx - r.left) / r.width * 100));
       let vy = Math.max(0, Math.min(100, (ev.clientY - grabDy - r.top) / r.height * 100));
       const snapX = Math.abs(vx - 50) < 1.8 ? 50 : null;
-      const snapY = [15, 50, 80].find(g => Math.abs(g - vy) < 1.8);
+      const snapY = (isTxtDrag ? [10, 50, 90] : [15, 50, 80]).find(g => Math.abs(g - vy) < 1.8);
       if (snapX != null) vx = snapX;
       if (snapY != null) vy = snapY;
       if (unit === "px") {
@@ -8109,8 +9083,13 @@ document.addEventListener("pointerdown", e => {
       if (guide) { guide.hidden = snapY == null; if (snapY != null) guide.style.top = snapY + "%"; }
       if (guideV) { guideV.hidden = snapX == null; if (snapX != null) guideV.style.left = snapX + "%"; }
       el.style.left = vx.toFixed(3) + "%"; el.style.top = vy.toFixed(3) + "%";
-      S.tplEdit.look.cap.x = vx; S.tplEdit.look.cap.y = vy; S.tplEdit.dirty = true;
-      const eff = isLsDrag ? "ls" : "cg";
+      if (isTxtDrag) {
+        S.tplEdit.look.textOverlay = cleanTextOverlayConfig({...txtGetCfg(S.tplEdit.look), x: vx, y: vy});
+      } else {
+        S.tplEdit.look.cap.x = vx; S.tplEdit.look.cap.y = vy;
+      }
+      S.tplEdit.dirty = true;
+      const eff = isTxtDrag ? "txt" : isLsDrag ? "ls" : "cg";
       const dispX = unit === "px" ? String(posPctToPx(vx, outW)) : posFmtPct(vx);
       const dispY = unit === "px" ? String(posPctToPx(vy, outH)) : posFmtPct(vy);
       const rx = $(`#tpectl [data-pos-r="${eff}:x"]`), ry = $(`#tpectl [data-pos-r="${eff}:y"]`);
@@ -8189,6 +9168,19 @@ async function tplAct(a, d) {
   }
   if (a === "lsposreset") {
     S.tplEdit.look.cap.x = 50; S.tplEdit.look.cap.y = 61;
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "txtposcenter") {
+    S.tplEdit.look.textOverlay = cleanTextOverlayConfig({...txtGetCfg(S.tplEdit.look), x: 50, y: 50});
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "txtposreset") {
+    S.tplEdit.look.textOverlay = cleanTextOverlayConfig({...txtGetCfg(S.tplEdit.look), x: 50, y: 90});
+    S.tplEdit.dirty = true; tplPaint(); return tplCtl();
+  }
+  if (a === "txtreset") {
+    const cur = txtGetCfg(S.tplEdit.look);
+    S.tplEdit.look.textOverlay = {...defaultTextOverlayConfig(), show: cur.show, text: cur.text};
     S.tplEdit.dirty = true; tplPaint(); return tplCtl();
   }
   if (a === "fsswap") {
