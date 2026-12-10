@@ -7,7 +7,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from . import cinematic_glow, config, framed_split, light_sweep, roman, split, templates, text_overlay
+from . import cinematic_glow, config, framed_split, light_sweep, roman, split, templates, text_overlay, video_filters
 from .media import NO_WINDOW, run
 
 W, H = config.OUT_W, config.OUT_H
@@ -1878,8 +1878,19 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
             fc = cam_filter(cam, layout, fg_h, crop, frame)
         else:
             fc = _filter(layout, fg_h, face).replace("[0:v]", "[0:v]" + crop, 1)
-    # Apply logo BEFORE subtitles so captions ALWAYS render as the topmost layer strictly above 4:5 Split Bar & logos.
+    # Apply video filter strictly AFTER layout/facecam compositing ([v0]) and BEFORE logos, captions, heading & Text.
     sub_in = "v0"
+    raw_vf = (look.get("videoFilter") if isinstance(look.get("videoFilter"), dict)
+              else look.get("video_filter") if isinstance(look.get("video_filter"), dict)
+              else None)
+    vf_seg = video_filters.build_ffmpeg_filter(raw_vf, sub_in, "vf0", out_w, out_h)
+    if vf_seg:
+        if fc and not fc.endswith(";"):
+            fc += ";"
+        fc += vf_seg
+        sub_in = "vf0"
+        print(video_filters.format_log_line(raw_vf), flush=True)
+    # Apply logo BEFORE subtitles so captions ALWAYS render as the topmost layer strictly above 4:5 Split Bar & logos.
     logo = extras.get("logo")
     if logo and Path(logo.get("path", "")).is_file():
         args, scale, at = _logo(logo, n, out_w, out_h)

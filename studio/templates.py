@@ -11,7 +11,7 @@ import secrets
 import threading
 from pathlib import Path
 
-from . import cinematic_glow, config, ctx, framed_split, light_sweep, text_overlay
+from . import cinematic_glow, config, ctx, framed_split, light_sweep, text_overlay, video_filters
 
 # The fonts a caption can use: the name the renderer knows it by -> the file in studio/fonts
 FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins-Black.ttf", "Anton": "Anton-Regular.ttf",
@@ -218,6 +218,13 @@ def clean_look(raw) -> dict:
         cleaned_txt = text_overlay.clean_config(raw_txt)
         if cleaned_txt["show"] or cleaned_txt["text"] or cleaned_txt != text_overlay.default_config():
             out["textOverlay"] = cleaned_txt
+    raw_vf = (raw.get("videoFilter") if isinstance(raw.get("videoFilter"), dict)
+              else raw.get("video_filter") if isinstance(raw.get("video_filter"), dict)
+              else None)
+    if raw_vf is not None:
+        cleaned_vf = video_filters.clean_config(raw_vf)
+        if not video_filters.is_default_config(cleaned_vf):
+            out["videoFilter"] = cleaned_vf
     return out
 
 
@@ -281,6 +288,7 @@ def all_templates() -> dict:
     hq = lambda t: dict(t, hq=render.needed_height(t["look"]) > 1080)                         # noqa: E731
     return {"builtin": [hq(dict(t, builtin=True)) for t in copy.deepcopy(BUILTIN)], "own": [hq(t) for t in d["list"]],
             "default": default_id(d), "fonts": dict(FONTS), "anims": ANIMS, "layouts": LAYOUT_NAMES,
+            "filters": dict(video_filters.FILTERS),
             # how big each font's letters are for its caption size, so the browser preview matches the clip
             "em": {n: round(render._Font.get(n).em(1), 4) for n in FONTS},
             "hk": {n: round(render.hook_scale(n), 4) for n in FONTS},
